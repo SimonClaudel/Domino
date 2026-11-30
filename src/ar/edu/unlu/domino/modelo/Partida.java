@@ -1,0 +1,611 @@
+package ar.edu.unlu.domino.modelo;
+
+import ar.edu.unlu.domino.modelo.dto.EstadoMesaDTO;
+import ar.edu.unlu.domino.modelo.dto.ResultadoPartidaDTO;
+import ar.edu.unlu.domino.modelo.dto.ResultadoRondaDTO;
+import ar.edu.unlu.rmimvc.observer.ObservableRemoto;
+
+import java.io.Serializable;
+import java.rmi.RemoteException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+public class Partida extends ObservableRemoto implements Serializable, IModelo { //implementa IModelo
+
+    private static final long serialVersionUID = 1L;
+
+    private static final int MAX_JUGADORES = 2;
+    private final List<Jugador> jugadores = new ArrayList<>(MAX_JUGADORES);
+    private boolean esPrimeraRonda;
+    private int indiceMano;
+    private int indiceTurno;
+    private Mesa mesa;
+    private Pozo pozo;
+    private EstadoPartida estado;
+    private final int puntajeObjetivo; // Ideal que se pueda elegir cierto puntaje
+    private String ultimoGanadorRonda;
+    private int ultimosPuntosGanados;
+    private MotivoFinRonda ultimoMotivoFinRonda;
+
+
+    public Partida() {
+
+        this.estado = EstadoPartida.ESPERANDO_JUGADORES;
+        this.esPrimeraRonda = true;
+        this.indiceMano = 0;
+        this.indiceTurno = 0;
+        this.puntajeObjetivo = 100;
+    }
+
+
+    private void iniciarRonda() {
+
+        if (estado == EstadoPartida.PARTIDA_TERMINADA) {
+            throw new IllegalStateException("La partida ya termino");
+        }
+
+        if (jugadores.size() < 2) {
+            throw new IllegalStateException("Se necesitan 2 jugadores para iniciar una ronda");
+        }
+
+        if (estado != EstadoPartida.ESPERANDO_JUGADORES && estado != EstadoPartida.RONDA_TERMINADA) {
+            throw new IllegalStateException("No se puede iniciar una ronda en el estado: " + estado);
+        }
+
+        mesa = new Mesa();
+        pozo = new Pozo();
+
+        for (Jugador jugador : jugadores) {
+            jugador.vaciarMano();
+        }
+
+        try {
+            for (int i = 0; i < 7; i++) {
+
+                for (Jugador jugador : jugadores) {
+
+                    Ficha ficha = pozo.robar();
+                    jugador.recibirFicha(ficha);
+                }
+            }
+        } catch (RoboInvalidoException e) {
+            throw new IllegalStateException("No hay suficientes fichas en el pozo para repartir", e);
+        }
+
+        if(esPrimeraRonda) {
+
+            int indiceGanador = 0;
+            int mejorPuntos = -1;
+
+            for (int i = 0; i < jugadores.size(); i++) {
+
+                Jugador jugador = jugadores.get(i);
+
+                if (jugador != null) {
+                    for (Ficha ficha : jugador.getMano()) {
+
+                        if (ficha != null) {
+
+                            int puntosActuales = ficha.getPuntos();
+
+                            if (puntosActuales > mejorPuntos) {
+                                mejorPuntos = puntosActuales;
+                                indiceGanador = i;
+                            }
+                        }
+                    }
+                }
+            }
+
+            indiceMano = indiceGanador;
+            esPrimeraRonda = false;
+
+        } else {
+
+            if (indiceMano == 0) {
+                indiceMano = 1;
+
+            } else {
+                indiceMano = 0;
+            }
+        }
+        indiceTurno = indiceMano;
+        estado = EstadoPartida.RONDA_EN_CURSO;
+    }
+
+    public synchronized void iniciarSiguienteRonda(String nombreJugador) throws RemoteException {
+
+        Jugador jugador = buscarJugadorPorNombre(nombreJugador);
+
+        if (jugadores.isEmpty() || !jugadores.get(0).equals(jugador)) {
+            throw new IllegalStateException("Solo el jugador que entro primero puede iniciar la siguiente ronda");
+        }
+
+        iniciarRonda();
+        notificarObservadores(EventoPartida.RONDA_INICIADA);
+    }
+
+    private void avanzarTurno() {
+
+        if (estado != EstadoPartida.RONDA_EN_CURSO) {
+            throw new IllegalStateException("No se puede avanzar el turno en el estado actual: " + estado);
+        }
+
+        if (jugadores.isEmpty()) {
+            throw new IllegalStateException("No hay jugadores conectados");
+        }
+
+        if (indiceTurno == 0) {
+            indiceTurno = 1;
+        } else {
+            indiceTurno = 0;
+        }
+    }
+
+    public synchronized void robarFicha(String nombreJugador) throws RemoteException ,RoboInvalidoException {
+
+        if(estado != EstadoPartida.RONDA_EN_CURSO) {
+            throw new IllegalStateException("No se puede robar en el estado actual: " + estado);
+        }
+
+        if (jugadores.isEmpty()) {
+            throw new IllegalStateException("No hay jugadores conectados");
+        }
+
+        Jugador jugador;
+
+        try {
+            jugador = buscarJugadorPorNombre(nombreJugador);
+            validarTurnoJugador(jugador);
+
+        } catch (JugadaInvalidaException e) {
+            throw new RoboInvalidoException(e.getMessage());
+        }
+
+        if(jugador.hayJugadaPosible(mesa)) {
+            throw new RoboInvalidoException("El jugador no puede robar porque tiene jugadas posibles");
+        }
+        if(pozo == null) {
+            throw new IllegalStateException("El pozo no puede ser nulo");
+        }
+
+        Ficha ficha = pozo.robar();
+        jugador.recibirFicha(ficha);
+        resolverTurno();
+        notificarCambioEstado();
+
+    }
+
+    public synchronized void jugarFicha(String nombreJugador, Ficha ficha, Extremo extremo) throws RemoteException ,JugadaInvalidaException {
+
+        if(estado != EstadoPartida.RONDA_EN_CURSO) {
+            throw new IllegalStateException("La ronda no esta en curso");
+        }
+
+        if(jugadores.isEmpty()) {
+            throw new IllegalStateException("No hay jugadores conectados");
+        }
+
+        if(ficha == null) {
+            throw new IllegalArgumentException("La ficha no puede ser nula");
+        }
+        if(extremo == null) {
+            throw new IllegalArgumentException("El extremo no puede ser nulo");
+        }
+        if(mesa == null) {
+           throw new IllegalStateException("La mesa no puede ser nula");
+        }
+
+        Jugador jugador = buscarJugadorPorNombre(nombreJugador);
+        validarTurnoJugador(jugador);
+
+        if(!jugador.getMano().contains(ficha)) {
+            throw new JugadaInvalidaException("El jugador no tiene esa ficha en la mano");
+        }
+
+        if(!mesa.puedeColocarse(ficha, extremo)) {
+            throw new JugadaInvalidaException("La ficha no se puede colocar en el extremo indicado");
+        }
+
+        mesa.colocarFicha(ficha, extremo);
+        jugador.quitarFicha(ficha);
+
+        if (!jugador.getMano().isEmpty()) {
+
+            avanzarTurno();
+            resolverTurno();
+
+        } else {
+            finalizarRonda(jugador, MotivoFinRonda.DOMINO);
+        }
+        notificarCambioEstado();
+    }
+
+    private void finalizarRonda(Jugador ganador, MotivoFinRonda motivo) {
+
+        if (ganador == null) {
+            throw new IllegalArgumentException("El ganador no puede ser nulo");
+        }
+        if (motivo == null) {
+            throw new IllegalArgumentException("El motivo de fin de ronda no puede ser nulo");
+        }
+        if (estado != EstadoPartida.RONDA_EN_CURSO) {
+            throw new IllegalStateException("La ronda no esta en juego actualmente");
+        }
+
+        int puntosRonda = 0;
+
+        for (Jugador jugador : jugadores) {
+
+            if (jugador != ganador) {
+
+                int puntosMano = jugador.calcularPuntosMano();
+                ganador.sumarPuntos(puntosMano);
+                puntosRonda += puntosMano;
+            }
+        }
+
+        this.ultimoGanadorRonda = ganador.getNombre();
+        this.ultimosPuntosGanados = puntosRonda;
+        this.ultimoMotivoFinRonda = motivo;
+        this.esPrimeraRonda = false;
+
+        if (ganador.getPuntosAcumulados() >= puntajeObjetivo) {
+            estado = EstadoPartida.PARTIDA_TERMINADA;
+        } else {
+            estado = EstadoPartida.RONDA_TERMINADA;
+        }
+
+    }
+
+    private boolean estaRondaBloqueada() {
+
+        if(mesa == null || pozo == null) {
+            return false;
+        }
+        if (jugadores.isEmpty()) {
+            return false;
+        }
+        if(!pozo.estaVacio()) {
+            return false;
+        }
+        for(Jugador jugador: jugadores) {
+
+            if (jugador != null) {
+
+                if(jugador.hayJugadaPosible(mesa)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private void resolverRondaBloqueada() {
+
+        if(estado != EstadoPartida.RONDA_EN_CURSO) {
+            throw new IllegalStateException("La ronda no esta en juego actualmente");
+        }
+        if(jugadores.size() != 2) {
+            throw new IllegalStateException("Se necesitan 2 jugadores");
+        }
+
+        Jugador jugador_0 = jugadores.get(0);
+        Jugador jugador_1 = jugadores.get(1);
+
+        int puntos_J0 = jugador_0.calcularPuntosMano();
+        int puntos_J1 = jugador_1.calcularPuntosMano();
+
+        Jugador ganador;
+
+        if(puntos_J0 < puntos_J1) {
+            ganador = jugador_0;
+        } else if (puntos_J1 < puntos_J0) {
+            ganador = jugador_1;
+        } else {
+
+            if (indiceMano < 0 || indiceMano >= jugadores.size()){
+                throw new IllegalStateException("El indice de mano no es valido");
+            }
+            ganador = jugadores.get(indiceMano);
+        }
+
+        finalizarRonda(ganador, MotivoFinRonda.BLOQUEO);
+    }
+
+    public Jugador getGanadorPartida() {
+
+        if(estado != EstadoPartida.PARTIDA_TERMINADA) {
+            throw new IllegalStateException("La partida no termino todavia");
+        }
+        if(jugadores.isEmpty()) {
+            throw new IllegalStateException("No hay jugadores en la partida");
+        }
+
+        Jugador ganador = null;
+
+        for (Jugador jugador : jugadores) {
+
+            if (jugador.getPuntosAcumulados() >= puntajeObjetivo) {
+
+                if (ganador == null) {
+                    ganador = jugador;
+
+                } else {
+
+                    if (jugador.getPuntosAcumulados() > ganador.getPuntosAcumulados()) {
+                        ganador = jugador;
+                    }
+                }
+            }
+        }
+
+        if (ganador == null) {
+            throw new IllegalStateException("No se encontro un ganador con el puntaje objetivo");
+        }
+
+        return ganador;
+    }
+
+    public Jugador getJugadorActual() {
+
+        if (jugadores.isEmpty()) {
+            throw new IllegalStateException("No hay jugadores conectados en la partida");
+        }
+
+        if (indiceTurno < 0 || indiceTurno >= jugadores.size()) {
+            throw new IllegalStateException("El indice de turno no es valido");
+        }
+
+        Jugador jugadorActual = jugadores.get(indiceTurno);
+
+        if (jugadorActual == null) {
+            throw new IllegalStateException("El jugador del turno actual es nulo");
+        }
+
+        return jugadorActual;
+    }
+
+    public boolean estaPartidaTerminada() {
+        return estado == EstadoPartida.PARTIDA_TERMINADA;
+    }
+
+    public EstadoMesaDTO obtenerEstadoMesaDTO() {
+
+        if (mesa == null) {
+            throw new IllegalStateException("La mesa no esta inicializada");
+        }
+
+        return mesa.obtenerEstadoDTO();
+    }
+
+    public ResultadoPartidaDTO generarResultadoPartidaDTO() {
+
+        if (estado != EstadoPartida.PARTIDA_TERMINADA) {
+            throw new IllegalStateException("La partida aun no ha terminado");
+        }
+
+        Jugador ganadorPartida = getGanadorPartida();
+        Map<String, Integer> puntajes = new LinkedHashMap<>();
+
+        for (Jugador jugador : jugadores) {
+
+            if (jugador != null) {
+                puntajes.put(jugador.getNombre(), jugador.getPuntosAcumulados());
+            }
+        }
+
+        return new ResultadoPartidaDTO(ganadorPartida.getNombre(), puntajes);
+    }
+
+    public ResultadoRondaDTO obtenerResultadoRondaDTO() {
+
+        if (ultimoMotivoFinRonda == null) {
+            throw new IllegalStateException("No hay un motivo de fin de ronda registrado");
+        }
+
+        Map<String, Integer> mapaPuntajes = new LinkedHashMap<>();
+
+        for (Jugador jugador : jugadores) {
+
+            if (jugador != null && jugador.getNombre() != null) {
+                mapaPuntajes.put(jugador.getNombre(), jugador.getPuntosAcumulados());
+            }
+        }
+
+        return new ResultadoRondaDTO(
+
+                ultimoGanadorRonda,
+                ultimosPuntosGanados,
+                ultimoMotivoFinRonda,
+                mapaPuntajes
+        );
+
+    }
+
+    private void resolverTurno() {
+
+        if(estado != EstadoPartida.RONDA_EN_CURSO) {
+            return;
+        }
+        if(estaRondaBloqueada()) {
+
+            resolverRondaBloqueada();
+            return;
+        }
+
+        Jugador jugadorActual = jugadores.get(indiceTurno);
+        boolean tieneJugada = jugadorActual.hayJugadaPosible(mesa);
+        boolean pozoVacio = pozo.estaVacio();
+
+        if(!tieneJugada && pozoVacio) {
+            avanzarTurno();
+        }
+    }
+
+    private Jugador buscarJugadorPorNombre(String nombreJugador) {
+
+        if (nombreJugador == null || nombreJugador.isBlank()) {
+            throw new IllegalArgumentException("El nombre del jugador no puede ser nulo o vacio");
+        }
+
+        String nombreBuscado = nombreJugador.trim();
+
+        for (Jugador jugador : jugadores) {
+
+            if (jugador != null && jugador.getNombre() != null) {
+
+                if (jugador.getNombre().trim().equalsIgnoreCase(nombreBuscado)) {
+                    return jugador;
+                }
+            }
+        }
+        throw new JugadaInvalidaException("No se encontro un jugador con el nombre: " + nombreJugador);
+    }
+
+    private void validarTurnoJugador(Jugador jugador) throws JugadaInvalidaException {
+
+        if (jugador == null) {
+            throw new JugadaInvalidaException("El jugador no puede ser nulo");
+        }
+
+        if (indiceTurno < 0 || indiceTurno >= jugadores.size()) {
+            throw new IllegalStateException("El indice de turno no es valido");
+        }
+
+        Jugador jugadorActual = jugadores.get(indiceTurno);
+
+        if (!jugadorActual.equals(jugador)) {
+            throw new JugadaInvalidaException("No es el turno del jugador: " + jugador.getNombre());
+        }
+    }
+
+    public synchronized void conectarJugador(String nombre) throws NombreEnUsoException {
+
+        if(estado != EstadoPartida.ESPERANDO_JUGADORES) {
+            throw new  IllegalStateException("No se pueden conectar jugadores en el estado actual: " + estado);
+        }
+        if (jugadores.size() >= MAX_JUGADORES) {
+            throw new IllegalStateException("La partida ya tiene la cantidad maxima de jugadores");
+        }
+        if (nombre == null || nombre.isBlank()) {
+            throw new IllegalArgumentException("El nombre del jugador no puede ser nulo o vacio");
+        }
+
+        String nombreLimpio = nombre.trim();
+
+        for (Jugador jugadorExistente: jugadores) {
+
+            if (jugadorExistente != null && jugadorExistente.getNombre() != null) {
+                if (jugadorExistente.getNombre().trim().equalsIgnoreCase(nombreLimpio)) {
+                    throw new NombreEnUsoException ("Ya existe un jugador conectado con el nombre: " + nombreLimpio);
+                }
+            }
+        }
+
+        Jugador nuevoJugador = new Jugador(nombreLimpio);
+        jugadores.add(nuevoJugador);
+
+        if (jugadores.size() == MAX_JUGADORES) {
+            iniciarRonda();
+        }
+    }
+
+    private void notificarCambioEstado() throws RemoteException {
+
+        if (estado == EstadoPartida.PARTIDA_TERMINADA) {
+            notificarObservadores(EventoPartida.PARTIDA_TERMINADA);
+
+        } else if (estado == EstadoPartida.RONDA_TERMINADA) {
+            notificarObservadores(EventoPartida.RONDA_TERMINADA);
+
+        } else if (estado == EstadoPartida.RONDA_EN_CURSO) {
+            notificarObservadores(EventoPartida.TURNO_ACTUALIZADO);
+
+
+        } else {
+            notificarObservadores(EventoPartida.JUGADOR_CONECTADO);
+        }
+    }
+
+
+    @Override
+    public boolean hayJugadaPosible(String nombreJugador) throws RemoteException {
+
+        Jugador jugador = buscarJugadorPorNombre(nombreJugador);
+
+        if (mesa == null) {
+            return false;
+        } else {
+            return jugador.hayJugadaPosible(mesa);
+        }
+    }
+
+    @Override
+    public ResultadoRondaDTO resultadoRonda() throws RemoteException {
+        return obtenerResultadoRondaDTO();
+    }
+
+    @Override
+    public ResultadoPartidaDTO resultadoPartida() throws RemoteException {
+        return generarResultadoPartidaDTO();
+    }
+
+    @Override
+    public List<Ficha> manoJugador(String nombreJugador) throws RemoteException {
+
+        Jugador jugador = buscarJugadorPorNombre(nombreJugador);
+        return new ArrayList<>(jugador.getMano());
+    }
+
+    @Override
+    public EstadoMesaDTO estadoMesa() throws RemoteException {
+        return obtenerEstadoMesaDTO();
+    }
+
+    @Override
+    public String turnoDeQuien() throws RemoteException {
+
+        if (jugadores.isEmpty() || indiceTurno < 0 || indiceTurno >= jugadores.size()) {
+            throw new IllegalStateException("No hay un turno activo en este momento");
+        }
+
+        Jugador jugadorActual = jugadores.get(indiceTurno);
+        return jugadorActual.getNombre();
+    }
+
+    @Override
+    public int puntosDeJugador(String nombreJugador) throws RemoteException {
+
+        Jugador jugador = buscarJugadorPorNombre(nombreJugador);
+        return jugador.getPuntosAcumulados();
+    }
+
+    @Override
+    public int cantidadFichasRival(String nombreJugador) throws RemoteException {
+
+        Jugador jugadorConsultante = buscarJugadorPorNombre(nombreJugador);
+
+        for (Jugador jugador : jugadores) {
+
+            if (jugador != null && jugador != jugadorConsultante) {
+                return jugador.getMano().size();
+            }
+        }
+        throw new IllegalStateException("No se encontro un jugador rival");
+    }
+
+    @Override
+    public int cantidadFichasPozo() throws RemoteException {
+
+        if (pozo == null) {
+            throw new IllegalStateException("El pozo no puede ser nulo");
+        }
+        return pozo.cantidadFichas();
+    }
+
+}
+
