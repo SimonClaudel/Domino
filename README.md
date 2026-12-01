@@ -1,6 +1,6 @@
 # Dominó
 
-Dominó para 2 jugadores en red, hecho en Java con el patrón **MVC** y la librería **RMI-MVC** (`LibreriaRMIMVC.jar`).
+Dominó para 2 jugadores, hecho en Java con el patrón **MVC** y la librería **RMI-MVC** (`LibreriaRMIMVC.jar`).
 La partida se juega a **100 puntos**.
 
 ## Diagrama de clases
@@ -247,11 +247,11 @@ classDiagram
     MainCliente ..> VistaConsola : crea
 ```
 
-> `VistaGrafica` y `Ranking` todavía están vacías. `VistaConsola` ya implementa `IVista`; `VistaGrafica` lo va a implementar más adelante.
+> `VistaGrafica` todavía está vacía.
 
 ## Cómo ejecutarlo
 
 1. Agregar `LibreriaRMIMVC.jar` al classpath.
 2. Ejecutar `MainServidor`, que levanta el servidor en `127.0.0.1:8888`.
-3. Ejecutar `MainCliente` dos veces, una por jugador, con puertos distintos (por ejemplo `9001` y `9002`). El puerto se puede pasar como argumento o ingresarlo por consola.
-4. En cada consola, ingresar el nombre del jugador y usar el menú de `VistaConsola`: ver estado actual, jugar ficha (`lado1 lado2 IZQUIERDA|DERECHA`), robar ficha, iniciar siguiente ronda y salir.
+3. Ejecutar `MainCliente` dos veces, una por jugador, con puertos distintos (por ejemplo `9001` y `9002`). El puerto se ingresa por consola.
+4. En cada consola, ingresar el nombre del jugador y usar el menú de `VistaConsola`
