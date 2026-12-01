@@ -1,88 +1,88 @@
 package ar.edu.unlu.domino.main;
 
 import ar.edu.unlu.domino.controlador.ControladorDomino;
-import ar.edu.unlu.domino.modelo.Extremo;
-import ar.edu.unlu.domino.modelo.Ficha;
-import ar.edu.unlu.domino.modelo.IModelo;
+import ar.edu.unlu.domino.vista.IVista;
+import ar.edu.unlu.domino.vista.consola.VistaConsola;
 import ar.edu.unlu.rmimvc.RMIMVCException;
 import ar.edu.unlu.rmimvc.cliente.Cliente;
 import ar.edu.unlu.rmimvc.cliente.IControladorRemoto;
-
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
 import java.rmi.RemoteException;
-import java.util.Scanner;
 
 public class MainCliente {
 
     public static void main(String[] args) {
-        Scanner scanner = new Scanner(System.in);
-
-        System.out.print("Nombre del jugador: ");
-        String nombreJugador = scanner.nextLine().trim();
-
-        System.out.print("Puerto local del cliente (ej: 9001 para jugador 1, 9002 para jugador 2): ");
-        int puertoCliente = Integer.parseInt(scanner.nextLine().trim());
-
         String ipCliente = "127.0.0.1";
         String ipServidor = "127.0.0.1";
         int puertoServidor = 8888;
+        int puertoCliente;
 
         try {
-            ControladorDomino controlador = new ControladorDomino(nombreJugador);
-            Cliente cliente = new Cliente(ipCliente, puertoCliente, ipServidor, puertoServidor);
-            IControladorRemoto iniciar = cliente.iniciar(controlador);
-            controlador.conectar();
+            puertoCliente = resolverPuertoCliente(args);
+        } catch (IllegalArgumentException e) {
+            System.out.println("[ERROR] " + e.getMessage());
+            System.exit(0);
+            return;
+        }
 
-            boolean salir = false;
-            while (!salir) {
-                System.out.println("\n--- MENU [" + nombreJugador + "] ---");
-                System.out.println("1. Ver estado actual");
-                System.out.println("2. Jugar ficha (lado1 lado2 IZQUIERDA|DERECHA)");
-                System.out.println("3. Robar ficha");
-                System.out.println("4. Iniciar siguiente ronda");
-                System.out.println("0. Salir");
-                System.out.print("Elegi una opcion: ");
+        IVista vista = new VistaConsola();
+        ControladorDomino controlador = new ControladorDomino(vista);
+        Cliente cliente = new Cliente(ipCliente, puertoCliente, ipServidor, puertoServidor);
 
-                String opcion = scanner.nextLine().trim();
-
-                if ("1".equals(opcion)) {
-                    controlador.mostrarEstadoActual(null);
-                } else if ("2".equals(opcion)) {
-                    System.out.print("Escribi lado1 lado2 extremo (ej: 6 4 IZQUIERDA): ");
-                    String[] partes = scanner.nextLine().trim().split("\\s+");
-
-                    if (partes.length == 3) {
-                        try {
-                            int lado1 = Integer.parseInt(partes[0]);
-                            int lado2 = Integer.parseInt(partes[1]);
-                            Extremo extremo = Extremo.valueOf(partes[2].toUpperCase());
-                            Ficha ficha = new Ficha(lado1, lado2);
-                            controlador.jugar(ficha, extremo);
-                        } catch (NumberFormatException e) {
-                            System.out.println("Los lados de la ficha deben ser numeros enteros.");
-                        } catch (IllegalArgumentException e) {
-                            System.out.println("Extremo o datos de ficha invalidos.");
-                        }
-                    } else {
-                        System.out.println("Formato incorrecto. Ejemplo: 6 4 IZQUIERDA");
-                    }
-                } else if ("3".equals(opcion)) {
-                    controlador.robar();
-                } else if ("4".equals(opcion)) {
-                    controlador.iniciarSiguienteRonda();
-                } else if ("0".equals(opcion)) {
-                    salir = true;
+        try {
+            IControladorRemoto controladorRemoto = cliente.iniciar(controlador);
+            if (controladorRemoto != null) {
+                boolean registrado = controlador.registrarJugador();
+                if (registrado) {
+                    vista.iniciar();
                 } else {
-                    System.out.println("Opcion no valida.");
+                    System.exit(0);
                 }
+            } else {
+                vista.mostrarError("No se pudo obtener el controlador remoto al iniciar el cliente.");
+                System.exit(0);
             }
         } catch (RemoteException e) {
-            System.out.println("Error remoto en el cliente: " + e.getMessage());
+            vista.mostrarError("Error remoto en el cliente: " + e.getMessage());
+            System.exit(0);
         } catch (RMIMVCException e) {
-            System.out.println("Error del framework en el cliente: " + e.getMessage());
+            vista.mostrarError("Error del framework en el cliente: " + e.getMessage());
+            System.exit(0);
         } catch (RuntimeException e) {
-            System.out.println("Error en el cliente: " + e.getMessage());
-        } finally {
-            scanner.close();
+            vista.mostrarError("Error en el cliente: " + e.getMessage());
+            System.exit(0);
+        }
+    }
+
+    private static int resolverPuertoCliente(String[] args) {
+        if (args != null && args.length > 0 && args[0] != null && !args[0].isBlank()) {
+            return parsearPuerto(args[0].trim());
+        }
+
+        System.out.print("Puerto local del cliente (ej: 9001 o 9002): ");
+        try {
+            BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
+            String linea = reader.readLine();
+            if (linea == null || linea.isBlank()) {
+                throw new IllegalArgumentException("El puerto no puede estar vacio.");
+            }
+            return parsearPuerto(linea.trim());
+        } catch (IOException e) {
+            throw new IllegalArgumentException("No se pudo leer el puerto local: " + e.getMessage(), e);
+        }
+    }
+
+    private static int parsearPuerto(String textoPuerto) {
+        try {
+            int puerto = Integer.parseInt(textoPuerto);
+            if (puerto < 1024 || puerto > 65535) {
+                throw new IllegalArgumentException("El puerto debe estar entre 1024 y 65535.");
+            }
+            return puerto;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("El puerto debe ser un numero entero valido.", e);
         }
     }
 }

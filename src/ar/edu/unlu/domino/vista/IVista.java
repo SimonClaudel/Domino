@@ -1,22 +1,40 @@
 package ar.edu.unlu.domino.vista;
 
+import ar.edu.unlu.domino.controlador.ControladorDomino;
+import ar.edu.unlu.domino.modelo.Ficha;
+import ar.edu.unlu.domino.modelo.dto.EstadoMesaDTO;
+import ar.edu.unlu.domino.modelo.dto.ResultadoPartidaDTO;
+import ar.edu.unlu.domino.modelo.dto.ResultadoRondaDTO;
+import java.util.List;
+
 public interface IVista {
 
-    public void mostrarManoPropia();
+    void setControlador(ControladorDomino controlador);
 
-    public void mostrarMesa();
+    void iniciar();
 
-    public void mostrarTurno();
+    String solicitarNombreJugador();
 
-    public void mostrarPuntos();
+    void mostrarMensaje(String mensaje);
 
-    public void mostrarMensaje();
+    void mostrarError(String error);
 
-    public void mostrarFinRonda();
+    void mostrarMarcador(
 
-    public void mostrarFinPartida();
+            String turnoActual,
 
-    public void mostrarRanking();
+            int puntosJugador,
+            int cantidadFichasRival,
+            int cantidadFichasPozo
 
-    public void menuInicial();
+            );
+
+    void mostrarMano(List<Ficha> manoJugador);
+
+    void mostrarMesa(EstadoMesaDTO estadoMesa);
+
+    void mostrarFinRonda(ResultadoRondaDTO resultadoRonda);
+
+    void mostrarFinPartida(ResultadoPartidaDTO resultadoPartida);
+
 }

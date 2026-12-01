@@ -4,26 +4,71 @@ import ar.edu.unlu.domino.modelo.*;
 import ar.edu.unlu.domino.modelo.dto.EstadoMesaDTO;
 import ar.edu.unlu.domino.modelo.dto.ResultadoPartidaDTO;
 import ar.edu.unlu.domino.modelo.dto.ResultadoRondaDTO;
+import ar.edu.unlu.domino.vista.IVista;
 import ar.edu.unlu.rmimvc.cliente.IControladorRemoto;
 import ar.edu.unlu.rmimvc.observer.IObservableRemoto;
 
 import java.rmi.RemoteException;
+import java.util.Collections;
 import java.util.List;
 
 public class ControladorDomino implements IControladorRemoto {
 
     private IModelo modelo;
-    private final String nombreJugador;
+    private final IVista vista;
+    private String nombreJugador;
 
-    public ControladorDomino(String nombreJugador) {
-        if (nombreJugador == null || nombreJugador.isBlank()) {
-            throw new IllegalArgumentException("El nombre del jugador no puede estar vacio");
+    public ControladorDomino(IVista vista) {
+        if (vista == null) {
+            throw new IllegalArgumentException("La vista no puede ser nula");
         }
-        this.nombreJugador = nombreJugador;
+        this.vista = vista;
+        this.vista.setControlador(this);
     }
 
     public String getNombreJugador() {
+        if (nombreJugador == null) {
+            return "";
+        }
         return nombreJugador;
+    }
+
+    public String getTurnoActual() {
+        if (modelo == null) {
+            return "";
+        }
+
+        try {
+            if (!modelo.hayRondaEnCurso()) {
+                return "";
+            }
+            String turno = modelo.turnoDeQuien();
+            if (turno == null) {
+                return "";
+            }
+            return turno;
+        } catch (RemoteException | RuntimeException e) {
+            return "";
+        }
+    }
+
+    public boolean esMiTurno() {
+        if (modelo == null || nombreJugador == null || nombreJugador.isBlank()) {
+            return false;
+        }
+
+        try {
+            if (!modelo.hayRondaEnCurso()) {
+                return false;
+            }
+            String turnoActual = modelo.turnoDeQuien();
+            if (turnoActual == null) {
+                return false;
+            }
+            return turnoActual.equalsIgnoreCase(nombreJugador);
+        } catch (RemoteException | RuntimeException e) {
+            return false;
+        }
     }
 
     @Override
@@ -40,114 +85,187 @@ public class ControladorDomino implements IControladorRemoto {
 
     @Override
     public void actualizar(IObservableRemoto modeloObservado, Object cambio) throws RemoteException {
-        if (cambio instanceof EventoPartida) {
-            EventoPartida evento = (EventoPartida) cambio;
-            mostrarEstadoActual(evento);
-        } else {
-            System.out.println("[" + nombreJugador + "] Notificacion recibida: " + cambio);
+        if (cambio instanceof EventoPartida evento) {
+            manejarEvento(evento);
+        } else if (cambio != null) {
+            vista.mostrarMensaje(String.valueOf(cambio));
         }
     }
 
-    public void conectar() {
+    public boolean registrarJugador() {
         if (modelo == null) {
-            System.out.println("[" + nombreJugador + "] Aun no hay conexion con el modelo.");
+            vista.mostrarError("Aun no hay conexion con el servidor.");
+            return false;
+        }
+
+        while (true) {
+            String candidato = vista.solicitarNombreJugador();
+            if (candidato == null || candidato.isBlank()) {
+                vista.mostrarError("El nombre del jugador no puede estar vacio.");
+            } else {
+                String nombreLimpio = candidato.trim();
+                this.nombreJugador = nombreLimpio;
+                try {
+                    modelo.conectarJugador(nombreLimpio);
+                    vista.mostrarMensaje("Conectado a la partida como " + nombreJugador + ".");
+                    return true;
+                } catch (NombreEnUsoException e) {
+                    this.nombreJugador = null;
+                    vista.mostrarError("Ese nombre ya esta en uso. Elegi otro.");
+                } catch (IllegalStateException e) {
+                    this.nombreJugador = null;
+                    vista.mostrarError("No se puede unir a la partida: " + e.getMessage());
+                    return false;
+                } catch (RemoteException e) {
+                    this.nombreJugador = null;
+                    vista.mostrarError("Error remoto al conectar: " + e.getMessage());
+                    return false;
+                } catch (RuntimeException e) {
+                    this.nombreJugador = null;
+                    vista.mostrarError(e.getMessage());
+                    return false;
+                }
+            }
+        }
+    }
+
+    public void solicitarEstado() {
+        consultarYMostrarEstado(false);
+    }
+
+    public void jugarFicha(int lado1, int lado2, Extremo extremo) {
+        if (modelo == null) {
+            vista.mostrarError("Aun no hay conexion con el modelo.");
+            return;
+        }
+        if (nombreJugador == null || nombreJugador.isBlank()) {
+            vista.mostrarError("Primero tenes que conectarte con un nombre.");
+            return;
+        }
+        if (extremo == null) {
+            vista.mostrarError("El extremo no puede ser nulo.");
             return;
         }
 
         try {
-            modelo.conectarJugador(nombreJugador);
-            System.out.println("[" + nombreJugador + "] Conectado a la partida.");
-        } catch (NombreEnUsoException e) {
-            System.out.println("[" + nombreJugador + "] Nombre ya en uso: " + e.getMessage());
-        } catch (RemoteException e) {
-            System.out.println("[" + nombreJugador + "] Error remoto al conectar: " + e.getMessage());
-        } catch (RuntimeException e) {
-            System.out.println("[" + nombreJugador + "] Error al conectar: " + e.getMessage());
-        }
-    }
-
-    public void jugar(Ficha ficha, Extremo extremo) {
-        if (modelo == null) {
-            System.out.println("[" + nombreJugador + "] Aun no hay conexion con el modelo.");
-            return;
-        }
-
-        try {
+            Ficha ficha = new Ficha(lado1, lado2);
             modelo.jugarFicha(nombreJugador, ficha, extremo);
         } catch (JugadaInvalidaException e) {
-            System.out.println("[" + nombreJugador + "] Jugada invalida: " + e.getMessage());
+            vista.mostrarError("Jugada invalida: " + e.getMessage());
         } catch (RemoteException e) {
-            System.out.println("[" + nombreJugador + "] Error remoto al jugar: " + e.getMessage());
+            vista.mostrarError("Error remoto al jugar ficha: " + e.getMessage());
         } catch (RuntimeException e) {
-            System.out.println("[" + nombreJugador + "] Error: " + e.getMessage());
+            vista.mostrarError(e.getMessage());
         }
     }
 
-    public void robar() {
+    public void robarFicha() {
         if (modelo == null) {
-            System.out.println("[" + nombreJugador + "] Aun no hay conexion con el modelo.");
+            vista.mostrarError("Aun no hay conexion con el modelo.");
+            return;
+        }
+        if (nombreJugador == null || nombreJugador.isBlank()) {
+            vista.mostrarError("Primero tenes que conectarte con un nombre.");
             return;
         }
 
         try {
             modelo.robarFicha(nombreJugador);
         } catch (RoboInvalidoException e) {
-            System.out.println("[" + nombreJugador + "] No se puede robar: " + e.getMessage());
+            vista.mostrarError("No se puede robar ficha: " + e.getMessage());
         } catch (RemoteException e) {
-            System.out.println("[" + nombreJugador + "] Error remoto al robar: " + e.getMessage());
+            vista.mostrarError("Error remoto al robar ficha: " + e.getMessage());
         } catch (RuntimeException e) {
-            System.out.println("[" + nombreJugador + "] Error: " + e.getMessage());
+            vista.mostrarError(e.getMessage());
         }
     }
 
     public void iniciarSiguienteRonda() {
         if (modelo == null) {
-            System.out.println("[" + nombreJugador + "] Aun no hay conexion con el modelo.");
+            vista.mostrarError("Aun no hay conexion con el modelo.");
+            return;
+        }
+        if (nombreJugador == null || nombreJugador.isBlank()) {
+            vista.mostrarError("Primero tenes que conectarte con un nombre.");
             return;
         }
 
         try {
             modelo.iniciarSiguienteRonda(nombreJugador);
         } catch (RemoteException e) {
-            System.out.println("[" + nombreJugador + "] Error remoto al iniciar ronda: " + e.getMessage());
+            vista.mostrarError("Error remoto al iniciar siguiente ronda: " + e.getMessage());
         } catch (RuntimeException e) {
-            System.out.println("[" + nombreJugador + "] Error al iniciar ronda: " + e.getMessage());
+            vista.mostrarError(e.getMessage());
         }
     }
 
-    public void mostrarEstadoActual(EventoPartida evento) {
+    private void manejarEvento(EventoPartida evento) {
+        if (evento == EventoPartida.JUGADOR_CONECTADO) {
+            vista.mostrarMensaje("Evento: un jugador se conecto a la partida.");
+            consultarYMostrarEstado(false);
+        } else if (evento == EventoPartida.RONDA_INICIADA) {
+            vista.mostrarMensaje("Evento: la ronda ha iniciado.");
+            consultarYMostrarEstado(false);
+        } else if (evento == EventoPartida.TURNO_ACTUALIZADO) {
+            consultarYMostrarEstado(false);
+        } else if (evento == EventoPartida.RONDA_TERMINADA) {
+            consultarYMostrarEstado(true);
+            try {
+                ResultadoRondaDTO resultadoRonda = modelo.resultadoRonda();
+                vista.mostrarFinRonda(resultadoRonda);
+            } catch (RemoteException | RuntimeException e) {
+                vista.mostrarError("No se pudo obtener el resultado de la ronda: " + e.getMessage());
+            }
+        } else if (evento == EventoPartida.PARTIDA_TERMINADA) {
+            consultarYMostrarEstado(true);
+            try {
+                ResultadoPartidaDTO resultadoPartida = modelo.resultadoPartida();
+                vista.mostrarFinPartida(resultadoPartida);
+            } catch (RemoteException | RuntimeException e) {
+                vista.mostrarError("No se pudo obtener el resultado de la partida: " + e.getMessage());
+            }
+        } else {
+            consultarYMostrarEstado(false);
+        }
+    }
+
+    private void consultarYMostrarEstado(boolean forzarConsulta) {
         if (modelo == null) {
-            System.out.println("[" + nombreJugador + "] Aun no hay conexion con el modelo.");
+            vista.mostrarError("Aun no hay conexion con el modelo.");
             return;
         }
 
         try {
-            System.out.println("\n==========================================");
-            System.out.println("Jugador: " + nombreJugador + " | Evento: " + evento);
-            System.out.println("Turno de: " + modelo.turnoDeQuien());
-            System.out.println("Puntos de " + nombreJugador + ": " + modelo.puntosDeJugador(nombreJugador));
-            System.out.println("Cantidad de fichas del rival: " + modelo.cantidadFichasRival(nombreJugador));
-            System.out.println("Cantidad de fichas en el pozo: " + modelo.cantidadFichasPozo());
-
-            EstadoMesaDTO estadoMesa = modelo.estadoMesa();
-            System.out.println("Estado de la mesa: " + estadoMesa);
-
-            List<Ficha> mano = modelo.manoJugador(nombreJugador);
-            System.out.println("Tu mano: " + mano);
-
-            if (evento == EventoPartida.RONDA_TERMINADA) {
-                ResultadoRondaDTO resultadoRonda = modelo.resultadoRonda();
-                System.out.println("Resultado de la ronda: " + resultadoRonda);
-            } else if (evento == EventoPartida.PARTIDA_TERMINADA) {
-                ResultadoPartidaDTO resultadoPartida = modelo.resultadoPartida();
-                System.out.println("Resultado de la partida: " + resultadoPartida);
+            if (!forzarConsulta && !modelo.hayRondaEnCurso()) {
+                vista.mostrarMensaje("Esperando a que inicie la ronda...");
+                return;
             }
 
-            System.out.println("==========================================\n");
+            String turnoActual = "";
+            if (modelo.hayRondaEnCurso()) {
+                turnoActual = modelo.turnoDeQuien();
+            }
+
+            int puntos = 0;
+            int fichasRival = 0;
+            List<Ficha> mano = Collections.emptyList();
+
+            if (nombreJugador != null && !nombreJugador.isBlank()) {
+                puntos = modelo.puntosDeJugador(nombreJugador);
+                fichasRival = modelo.cantidadFichasRival(nombreJugador);
+                mano = modelo.manoJugador(nombreJugador);
+            }
+
+            int fichasPozo = modelo.cantidadFichasPozo();
+            EstadoMesaDTO mesa = modelo.estadoMesa();
+
+            vista.mostrarMarcador(turnoActual, puntos, fichasRival, fichasPozo);
+            vista.mostrarMesa(mesa);
+            vista.mostrarMano(mano);
         } catch (RemoteException e) {
-            System.out.println("[" + nombreJugador + "] Error remoto al consultar estado: " + e.getMessage());
+            vista.mostrarError("Error remoto al consultar el estado: " + e.getMessage());
         } catch (RuntimeException e) {
-            System.out.println("[" + nombreJugador + "] No se pudo mostrar el estado: " + e.getMessage());
+            vista.mostrarError("No se pudo actualizar la vista: " + e.getMessage());
         }
     }
 

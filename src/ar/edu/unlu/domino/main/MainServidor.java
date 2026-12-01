@@ -9,19 +9,26 @@ import java.rmi.RemoteException;
 public class MainServidor {
 
     public static void main(String[] args) {
+
         String ipServidor = "127.0.0.1";
         int puertoServidor = 8888;
 
         try {
+
             Partida partida = new Partida();
             Servidor servidor = new Servidor(ipServidor, puertoServidor);
+
             servidor.iniciar(partida);
             System.out.println("Servidor de Domino iniciado en " + ipServidor + ":" + puertoServidor);
-            System.out.println("Esperando jugadores...");
+
         } catch (RemoteException e) {
-            System.out.println("Error remoto al iniciar el servidor: " + e.getMessage());
+            System.out.println("[ERROR] Error remoto al iniciar el servidor: " + e.getMessage());
+
         } catch (RMIMVCException e) {
-            System.out.println("Error del framework al iniciar el servidor: " + e.getMessage());
+            System.out.println("[ERROR] Error del framework al iniciar el servidor: " + e.getMessage());
+
+        } catch (RuntimeException e) {
+            System.out.println("[ERROR] Error al inicializar el servidor: " + e.getMessage());
         }
     }
 }

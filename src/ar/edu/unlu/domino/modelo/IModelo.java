@@ -17,6 +17,8 @@ public interface IModelo extends IObservableRemoto {
 
     public boolean hayJugadaPosible(String nombreJugador) throws RemoteException;
 
+    boolean hayRondaEnCurso() throws RemoteException;
+
     public ResultadoRondaDTO resultadoRonda() throws RemoteException;
 
     public ResultadoPartidaDTO resultadoPartida() throws RemoteException;
@@ -39,7 +41,7 @@ public interface IModelo extends IObservableRemoto {
 
     public void agregarObservador(IObservadorRemoto o) throws RemoteException;
 
-    // public void notificarObservadores(EventoPartida evento) throws RemoteException;
+    public void notificarObservadores(EventoPartida evento) throws RemoteException;
 
     // public List<JugadorRankingDTO> obtenerTop5() throws RemoteException;
 }

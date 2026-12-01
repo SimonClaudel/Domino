@@ -70,7 +70,7 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
                     jugador.recibirFicha(ficha);
                 }
             }
-        } catch (RoboInvalidoException e) {
+        } catch (IllegalStateException e) {
             throw new IllegalStateException("No hay suficientes fichas en el pozo para repartir", e);
         }
 
@@ -316,7 +316,7 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
         finalizarRonda(ganador, MotivoFinRonda.BLOQUEO);
     }
 
-    public Jugador getGanadorPartida() {
+    private Jugador getGanadorPartida() {
 
         if(estado != EstadoPartida.PARTIDA_TERMINADA) {
             throw new IllegalStateException("La partida no termino todavia");
@@ -348,29 +348,6 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
         }
 
         return ganador;
-    }
-
-    public Jugador getJugadorActual() {
-
-        if (jugadores.isEmpty()) {
-            throw new IllegalStateException("No hay jugadores conectados en la partida");
-        }
-
-        if (indiceTurno < 0 || indiceTurno >= jugadores.size()) {
-            throw new IllegalStateException("El indice de turno no es valido");
-        }
-
-        Jugador jugadorActual = jugadores.get(indiceTurno);
-
-        if (jugadorActual == null) {
-            throw new IllegalStateException("El jugador del turno actual es nulo");
-        }
-
-        return jugadorActual;
-    }
-
-    public boolean estaPartidaTerminada() {
-        return estado == EstadoPartida.PARTIDA_TERMINADA;
     }
 
     public EstadoMesaDTO obtenerEstadoMesaDTO() {
@@ -483,19 +460,19 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
         }
     }
 
-    public synchronized void conectarJugador(String nombre) throws NombreEnUsoException {
+    public synchronized void conectarJugador(String nombreJugador) throws RemoteException ,NombreEnUsoException {
 
-        if(estado != EstadoPartida.ESPERANDO_JUGADORES) {
-            throw new  IllegalStateException("No se pueden conectar jugadores en el estado actual: " + estado);
-        }
         if (jugadores.size() >= MAX_JUGADORES) {
             throw new IllegalStateException("La partida ya tiene la cantidad maxima de jugadores");
         }
-        if (nombre == null || nombre.isBlank()) {
+        if (nombreJugador == null || nombreJugador.isBlank()) {
             throw new IllegalArgumentException("El nombre del jugador no puede ser nulo o vacio");
         }
+        if (buscarJugadorPorNombre(nombreJugador) != null) {
+            throw new NombreEnUsoException("Ya existe un jugador con el nombre: " + nombreJugador);
+        }
 
-        String nombreLimpio = nombre.trim();
+        String nombreLimpio = nombreJugador.trim();
 
         for (Jugador jugadorExistente: jugadores) {
 
@@ -508,9 +485,12 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
 
         Jugador nuevoJugador = new Jugador(nombreLimpio);
         jugadores.add(nuevoJugador);
+        notificarObservadores(EventoPartida.JUGADOR_CONECTADO);
 
-        if (jugadores.size() == MAX_JUGADORES) {
+        if (jugadores.size() == MAX_JUGADORES && estado == EstadoPartida.ESPERANDO_JUGADORES) {
+
             iniciarRonda();
+            notificarObservadores(EventoPartida.RONDA_INICIADA);
         }
     }
 
@@ -605,6 +585,20 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
             throw new IllegalStateException("El pozo no puede ser nulo");
         }
         return pozo.cantidadFichas();
+    }
+
+    @Override
+    public void notificarObservadores(EventoPartida evento) throws RemoteException {
+
+        if (evento == null) {
+            throw new IllegalArgumentException("El evento de partida no puede ser nulo");
+        }
+        super.notificarObservadores(evento);
+    }
+
+    @Override
+    public boolean hayRondaEnCurso() throws RemoteException {
+        return estado == EstadoPartida.RONDA_EN_CURSO;
     }
 
 }
