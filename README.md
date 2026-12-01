@@ -230,8 +230,6 @@ classDiagram
     MainCliente ..> ControladorDomino : crea
 ```
 
-> `VistaConsola`, `VistaGrafica` y `Ranking` todavía están vacías. Más adelante las vistas van a implementar `IVista`.
-
 ## Cómo ejecutarlo
 
 1. Agregar `LibreriaRMIMVC.jar` al classpath.
