@@ -1,4 +1,4 @@
-[README.md](https://github.com/user-attachments/files/35657270/README.md)
+[README.md](https://github.com/user-attachments/files/35657432/README.md)
 # Dominó
 
 Dominó para 2 jugadores en red, hecho en Java con el patrón **MVC** y la librería **RMI-MVC** (`LibreriaRMIMVC.jar`).
@@ -27,6 +27,7 @@ classDiagram
         +cantidadFichasPozo() int
         +resultadoRonda() ResultadoRondaDTO
         +resultadoPartida() ResultadoPartidaDTO
+        +hayRondaEnCurso() boolean
     }
 
     class Partida {
@@ -150,27 +151,37 @@ classDiagram
 
     class ControladorDomino {
         -IModelo modelo
+        -IVista vista
         -String nombreJugador
-        +conectar() void
-        +jugar(Ficha ficha, Extremo extremo) void
-        +robar() void
+        +registrarJugador() boolean
+        +solicitarEstado() void
+        +jugarFicha(int lado1, int lado2, Extremo extremo) void
+        +robarFicha() void
         +iniciarSiguienteRonda() void
-        +mostrarEstadoActual(EventoPartida evento) void
+        +getNombreJugador() String
+        +getTurnoActual() String
+        +esMiTurno() boolean
+        -manejarEvento(EventoPartida evento) void
+        -consultarYMostrarEstado(boolean forzarConsulta) void
     }
 
     class IVista {
         <<interface>>
-        +menuInicial() void
-        +mostrarManoPropia() void
-        +mostrarMesa() void
-        +mostrarTurno() void
-        +mostrarPuntos() void
-        +mostrarMensaje() void
-        +mostrarFinRonda() void
-        +mostrarFinPartida() void
-        +mostrarRanking() void
+        +setControlador(ControladorDomino controlador) void
+        +iniciar() void
+        +solicitarNombreJugador() String
+        +mostrarMensaje(String mensaje) void
+        +mostrarError(String error) void
+        +mostrarMarcador(String turnoActual, int puntosJugador, int cantidadFichasRival, int cantidadFichasPozo) void
+        +mostrarMano(List~Ficha~ manoJugador) void
+        +mostrarMesa(EstadoMesaDTO estadoMesa) void
+        +mostrarFinRonda(ResultadoRondaDTO resultadoRonda) void
+        +mostrarFinPartida(ResultadoPartidaDTO resultadoPartida) void
     }
-    class VistaConsola
+    class VistaConsola {
+        -ControladorDomino controlador
+        -Scanner scanner
+    }
     class VistaGrafica
 
     class EventoPartida {
@@ -215,8 +226,14 @@ classDiagram
     ObservableRemoto <|-- Partida
     IModelo <|.. Partida
     IControladorRemoto <|.. ControladorDomino
+    IVista <|.. VistaConsola
 
     ControladorDomino --> IModelo : usa (RMI)
+    ControladorDomino --> IVista : usa
+    VistaConsola --> ControladorDomino : acciones del usuario
+    IVista ..> EstadoMesaDTO : muestra
+    IVista ..> ResultadoRondaDTO : muestra
+    IVista ..> ResultadoPartidaDTO : muestra
     Partida ..> EventoPartida : notifica
     Partida ..> EstadoMesaDTO : devuelve
     Partida ..> ResultadoRondaDTO : devuelve
@@ -228,10 +245,11 @@ classDiagram
 
     MainServidor ..> Partida : crea
     MainCliente ..> ControladorDomino : crea
+    MainCliente ..> VistaConsola : crea
 ```
 
 ## Cómo ejecutarlo
 
 1. Agregar `LibreriaRMIMVC.jar` al classpath.
 2. Ejecutar `MainServidor`, que levanta el servidor en `127.0.0.1:8888`.
-3. Ejecutar `MainCliente` dos veces, una por jugador, con puertos distintos (por ejemplo `9001` y `9002`).
+3. Ejecutar `MainCliente` dos veces, una por jugador, con puertos distintos (por ejemplo `9001` y `9002`). El puerto se puede pasar como argumento o ingresarlo por consola.
