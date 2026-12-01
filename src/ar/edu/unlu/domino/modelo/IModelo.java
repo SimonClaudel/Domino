@@ -25,7 +25,9 @@ public interface IModelo extends IObservableRemoto {
 
     public void iniciarSiguienteRonda(String nombreJugador) throws RemoteException;
 
-    // falta guardar y cargar la partida
+    public void guardarPartida(String nombreArchivo) throws RemoteException;
+
+    public void cargarPartida(String nombreArchivo) throws RemoteException;
 
     public List<Ficha> manoJugador(String nombreJugador) throws RemoteException;
 
@@ -43,5 +45,5 @@ public interface IModelo extends IObservableRemoto {
 
     public void notificarObservadores(EventoPartida evento) throws RemoteException;
 
-    // public List<JugadorRankingDTO> obtenerTop5() throws RemoteException;
+    public List<JugadorRankingDTO> obtenerTop5() throws RemoteException;
 }

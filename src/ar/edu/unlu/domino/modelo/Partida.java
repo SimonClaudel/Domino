@@ -1,10 +1,13 @@
 package ar.edu.unlu.domino.modelo;
 
 import ar.edu.unlu.domino.modelo.dto.EstadoMesaDTO;
+import ar.edu.unlu.domino.modelo.dto.JugadorRankingDTO;
 import ar.edu.unlu.domino.modelo.dto.ResultadoPartidaDTO;
 import ar.edu.unlu.domino.modelo.dto.ResultadoRondaDTO;
+import ar.edu.unlu.domino.persistencia.GestorPersistencia;
 import ar.edu.unlu.rmimvc.observer.ObservableRemoto;
 
+import java.io.IOException;
 import java.io.Serializable;
 import java.rmi.RemoteException;
 import java.util.ArrayList;
@@ -28,6 +31,8 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
     private String ultimoGanadorRonda;
     private int ultimosPuntosGanados;
     private MotivoFinRonda ultimoMotivoFinRonda;
+    private final GestorPersistencia gestorPersistencia = new GestorPersistencia();
+    private final Ranking ranking = new Ranking();
 
 
     public Partida() {
@@ -37,6 +42,14 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
         this.indiceMano = 0;
         this.indiceTurno = 0;
         this.puntajeObjetivo = 100;
+
+        Ranking rankingInicial;
+        try {
+            rankingInicial = gestorPersistencia.cargarRanking();
+        } catch (Exception e) {
+            rankingInicial = new Ranking();
+        }
+        this.ranking.reemplazar(rankingInicial);
     }
 
 
@@ -270,6 +283,16 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
         } else {
             estado = EstadoPartida.RONDA_TERMINADA;
         }
+
+        ranking.registrarVictoria(ganador.getNombre());
+
+        try {
+            gestorPersistencia.guardarRanking(ranking);
+
+        } catch (IOException e) {
+            System.err.println("No se pudo guardar el ranking en disco: " + e.getMessage());
+        }
+
 
     }
 
@@ -524,6 +547,105 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
         }
     }
 
+    public synchronized void guardarPartida(String nombreArchivo) throws RemoteException {
+
+        if (estado == null) {
+            throw new IllegalStateException("No hay un estado de partida valido para guardar.");
+        }
+
+        String turnoActual = null;
+
+        if (!jugadores.isEmpty() && indiceTurno >= 0 && indiceTurno < jugadores.size()) {
+            turnoActual = jugadores.get(indiceTurno).getNombre();
+        }
+
+        EstadoPartidaGuardada snapshot = new EstadoPartidaGuardada(
+
+                estado,
+                jugadores,
+                mesa,
+                pozo,
+                indiceTurno,
+                turnoActual
+        );
+
+        try {
+            gestorPersistencia.guardar(nombreArchivo, snapshot);
+
+        } catch (RuntimeException e) {
+            throw e;
+
+        } catch (Exception e) {
+            throw new RemoteException("Error al guardar la partida: " + e.getMessage(), e);
+        }
+    }
+
+    public synchronized void cargarPartida(String nombreArchivo) throws RemoteException {
+
+        EstadoPartidaGuardada snapshot;
+
+        try {
+            snapshot = gestorPersistencia.cargar(nombreArchivo);
+
+        } catch (RuntimeException e) {
+            throw e;
+
+        } catch (Exception e) {
+            throw new RemoteException("Error al cargar la partida: " + e.getMessage(), e);
+        }
+
+        if (snapshot == null || snapshot.getEstado() == null) {
+            throw new IllegalStateException("El archivo guardado no contiene un estado valido.");
+        }
+
+        if (this.jugadores.size() < 2) {
+            throw new IllegalStateException("No se puede cargar la partida hasta que esten los 2 jugadores conectados.");
+        }
+
+        if (snapshot.getJugadores() == null || snapshot.getJugadores().size() < 2) {
+            throw new IllegalStateException("El archivo guardado no contiene al menos 2 jugadores.");
+        }
+
+        this.estado = snapshot.getEstado();
+
+        this.jugadores.clear();
+        this.jugadores.addAll(snapshot.getJugadores());
+
+
+        this.mesa = snapshot.getMesa();
+        this.pozo = snapshot.getPozo();
+
+        if (!this.jugadores.isEmpty()) {
+
+            int indice = -1;
+
+            if (snapshot.getNombreTurnoActual() != null) {
+
+                for (int i = 0; i < this.jugadores.size(); i++) {
+
+                    if (snapshot.getNombreTurnoActual().equalsIgnoreCase(this.jugadores.get(i).getNombre())) {
+
+                        indice = i;
+                        break;
+                    }
+                }
+            }
+
+            if (indice >= 0) {
+                this.indiceTurno = indice;
+
+            } else if (snapshot.getIndiceTurnoActual() >= 0 && snapshot.getIndiceTurnoActual() < this.jugadores.size()) {
+                this.indiceTurno = snapshot.getIndiceTurnoActual();
+
+            } else {
+                this.indiceTurno = 0;
+            }
+        } else {
+            this.indiceTurno = 0;
+        }
+
+        notificarCambioEstado();
+    }
 
     @Override
     public boolean hayJugadaPosible(String nombreJugador) throws RemoteException {
@@ -612,6 +734,11 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
     @Override
     public boolean hayRondaEnCurso() throws RemoteException {
         return estado == EstadoPartida.RONDA_EN_CURSO;
+    }
+
+    @Override
+    public synchronized List<JugadorRankingDTO> obtenerTop5() throws RemoteException {
+        return ranking.obtenerTop5();
     }
 
 }

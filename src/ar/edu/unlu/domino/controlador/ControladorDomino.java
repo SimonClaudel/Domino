@@ -2,6 +2,7 @@ package ar.edu.unlu.domino.controlador;
 
 import ar.edu.unlu.domino.modelo.*;
 import ar.edu.unlu.domino.modelo.dto.EstadoMesaDTO;
+import ar.edu.unlu.domino.modelo.dto.JugadorRankingDTO;
 import ar.edu.unlu.domino.modelo.dto.ResultadoPartidaDTO;
 import ar.edu.unlu.domino.modelo.dto.ResultadoRondaDTO;
 import ar.edu.unlu.domino.vista.IVista;
@@ -326,6 +327,125 @@ public class ControladorDomino implements IControladorRemoto {
 
         } catch (RuntimeException e) {
             vista.mostrarError("No se pudo actualizar la vista: " + e.getMessage());
+        }
+    }
+
+    public void guardarPartida(String nombreArchivo) {
+
+        if (modelo == null) {
+
+            if (vista != null) {
+                vista.mostrarError("No hay conexion con el modelo.");
+            }
+
+            return;
+        }
+
+        try {
+
+            modelo.guardarPartida(nombreArchivo);
+
+            if (vista != null) {
+                vista.mostrarMensaje("Partida guardada correctamente.");
+            }
+
+        } catch (RemoteException e) {
+
+            if (vista != null) {
+                vista.mostrarError("Error de red al guardar la partida: " + e.getMessage());
+            }
+
+        } catch (Exception e) {
+
+            if (vista != null) {
+                vista.mostrarError("No se pudo guardar la partida: " + e.getMessage());
+            }
+        }
+    }
+
+    public void cargarPartida(String nombreArchivo) {
+
+        if (modelo == null) {
+
+            if (vista != null) {
+                vista.mostrarError("No hay conexion con el modelo.");
+            }
+
+            return;
+        }
+
+        try {
+
+            modelo.cargarPartida(nombreArchivo);
+
+            if (vista != null) {
+                vista.mostrarMensaje("Partida cargada correctamente.");
+            }
+
+        } catch (RemoteException e) {
+
+            if (vista != null) {
+                vista.mostrarError("Error de red al cargar la partida: " + e.getMessage());
+            }
+
+        } catch (Exception e) {
+
+            if (vista != null) {
+                vista.mostrarError("No se pudo cargar la partida: " + e.getMessage());
+            }
+        }
+    }
+
+    public void mostrarTop5() {
+
+        if (modelo == null) {
+
+            if (vista != null) {
+                vista.mostrarError("No hay conexion con el modelo.");
+            }
+
+            return;
+        }
+
+        try {
+
+            List<JugadorRankingDTO> top5 = modelo.obtenerTop5();
+
+            if (vista != null) {
+
+                if (top5 == null || top5.isEmpty()) {
+                    vista.mostrarMensaje("\n--- TOP 5 VICTORIAS ---\nTodavia no hay victorias registradas.");
+
+                } else {
+
+                    StringBuilder sb = new StringBuilder("\n--- TOP 5 VICTORIAS ---\n");
+
+                    for (int i = 0; i < top5.size(); i++) {
+
+                        JugadorRankingDTO item = top5.get(i);
+                        sb.append((i + 1))
+
+                                .append(". ")
+                                .append(item.getNombre())
+                                .append(" - ")
+                                .append(item.getVictorias())
+                                .append(" victorias\n");
+                    }
+
+                    vista.mostrarMensaje(sb.toString());
+                }
+            }
+        } catch (RemoteException e) {
+
+            if (vista != null) {
+                vista.mostrarError("Error de red al obtener el Top 5: " + e.getMessage());
+            }
+
+        } catch (Exception e) {
+
+            if (vista != null) {
+                vista.mostrarError("No se pudo obtener el Top 5: " + e.getMessage());
+            }
         }
     }
 
