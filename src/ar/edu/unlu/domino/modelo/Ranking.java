@@ -19,29 +19,39 @@ public class Ranking implements Serializable {
     }
 
     public void registrarVictoria(String nombreJugador) {
+
         if (nombreJugador == null || nombreJugador.isBlank()) {
             return;
         }
+
         String clave = nombreJugador.trim();
         Integer actuales = victoriasPorJugador.get(clave);
+
         if (actuales == null) {
             victoriasPorJugador.put(clave, 1);
-        } else {
+        }
+        else {
             victoriasPorJugador.put(clave, actuales + 1);
         }
     }
 
     public List<JugadorRankingDTO> obtenerTop5() {
+
         List<Map.Entry<String, Integer>> entradas = new ArrayList<>(victoriasPorJugador.entrySet());
 
         for (int i = 0; i < entradas.size(); i++) {
+
             for (int j = i + 1; j < entradas.size(); j++) {
+
                 int v1 = entradas.get(i).getValue();
                 int v2 = entradas.get(j).getValue();
+
                 if (v2 > v1) {
+
                     Map.Entry<String, Integer> aux = entradas.get(i);
                     entradas.set(i, entradas.get(j));
                     entradas.set(j, aux);
+
                 }
             }
         }
@@ -55,8 +65,10 @@ public class Ranking implements Serializable {
         }
 
         for (int i = 0; i < limite; i++) {
+
             Map.Entry<String, Integer> entrada = entradas.get(i);
             top5.add(new JugadorRankingDTO(entrada.getKey(), entrada.getValue()));
+
         }
 
         return top5;

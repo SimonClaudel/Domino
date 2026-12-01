@@ -292,8 +292,6 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
         } catch (IOException e) {
             System.err.println("No se pudo guardar el ranking en disco: " + e.getMessage());
         }
-
-
     }
 
     private boolean estaRondaBloqueada() {

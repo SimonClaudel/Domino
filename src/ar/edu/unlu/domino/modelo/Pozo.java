@@ -21,6 +21,7 @@ public class Pozo implements Serializable {
     private void inicializarFichas() {
 
         for(int i=0; i <= 6; i++){
+
             for(int j = i; j <= 6; j++){
                 fichas.add(new Ficha(i, j));
             }

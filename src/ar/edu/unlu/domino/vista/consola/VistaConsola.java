@@ -26,12 +26,14 @@ public class VistaConsola implements IVista {
 
     @Override
     public String solicitarNombreJugador() {
+
         System.out.print("Nombre del jugador: ");
         return scanner.nextLine().trim();
     }
 
     @Override
     public void mostrarMensaje(String mensaje) {
+
         if (mensaje != null && !mensaje.isBlank()) {
             System.out.println(mensaje);
         }
@@ -39,6 +41,7 @@ public class VistaConsola implements IVista {
 
     @Override
     public void mostrarError(String error) {
+
         if (error != null && !error.isBlank()) {
             System.out.println("[ERROR] " + error);
         }
@@ -46,6 +49,7 @@ public class VistaConsola implements IVista {
 
     @Override
     public void mostrarMarcador(
+
             String turnoActual,
             int puntosJugador,
             int cantidadFichasRival,
@@ -65,24 +69,28 @@ public class VistaConsola implements IVista {
 
     @Override
     public void mostrarMano(List<Ficha> manoJugador) {
+
         System.out.println("Tu mano: " + manoJugador);
         System.out.println("------------------------------------------");
     }
 
     @Override
     public void mostrarFinRonda(ResultadoRondaDTO resultadoRonda) {
+
         System.out.println("\n*** RONDA TERMINADA ***");
         System.out.println(resultadoRonda);
     }
 
     @Override
     public void mostrarFinPartida(ResultadoPartidaDTO resultadoPartida) {
+
         System.out.println("\n*** PARTIDA TERMINADA ***");
         System.out.println(resultadoPartida);
     }
 
     @Override
     public void iniciar() {
+
         if (controlador == null) {
             mostrarError("La vista no tiene un controlador asignado.");
             return;
@@ -91,13 +99,16 @@ public class VistaConsola implements IVista {
         boolean salir = false;
 
         while (!salir) {
+
             String turnoActual = controlador.getTurnoActual();
             System.out.println("\n--- MENU [" + controlador.getNombreJugador() + "] ---");
 
             if (controlador.esMiTurno()) {
                 System.out.println("Estado: ES TU TURNO (Turno de: " + turnoActual + ")");
+
             } else if (!turnoActual.isBlank()) {
                 System.out.println("Estado: Esperando al rival (Turno de: " + turnoActual + ")");
+
             } else {
                 System.out.println("Estado: Entre rondas / esperando inicio (si termino la ronda, se puede iniciar la siguiente)");
             }
@@ -118,17 +129,22 @@ public class VistaConsola implements IVista {
                 controlador.solicitarEstado();
 
             } else if ("2".equals(opcion)) {
+
                 System.out.print("Escribi lado1 lado2 [IZQUIERDA|DERECHA]: ");
                 String[] partes = scanner.nextLine().trim().split("\\s+");
 
                 if (partes.length == 2 || partes.length == 3) {
+
                     int lado1;
                     int lado2;
 
                     try {
+
                         lado1 = Integer.parseInt(partes[0]);
                         lado2 = Integer.parseInt(partes[1]);
+
                     } catch (NumberFormatException e) {
+
                         mostrarError("Los lados de la ficha deben ser numeros enteros.");
                         continue;
                     }
@@ -138,13 +154,16 @@ public class VistaConsola implements IVista {
                     if (partes.length == 3) {
                         try {
                             extremo = Extremo.valueOf(partes[2].toUpperCase());
+
                         } catch (IllegalArgumentException e) {
+
                             mostrarError("Extremo invalido. Usa IZQUIERDA o DERECHA.");
                             continue;
                         }
                     }
 
                     controlador.jugarFicha(lado1, lado2, extremo);
+
                 } else {
                     mostrarError("Formato incorrecto. Ejemplo: 6 4 IZQUIERDA (o 2 4 para abrir)");
                 }
@@ -156,11 +175,13 @@ public class VistaConsola implements IVista {
                 controlador.iniciarSiguienteRonda();
 
             } else if ("5".equals(opcion)) {
+
                 System.out.print("Nombre del archivo para guardar (Enter para usar el de por defecto): ");
                 String nombreArchivo = scanner.nextLine().trim();
                 controlador.guardarPartida(nombreArchivo);
 
             } else if ("6".equals(opcion)) {
+
                 System.out.print("Nombre del archivo a cargar (Enter para usar el de por defecto): ");
                 String nombreArchivo = scanner.nextLine().trim();
                 controlador.cargarPartida(nombreArchivo);
@@ -169,6 +190,7 @@ public class VistaConsola implements IVista {
                 controlador.mostrarTop5();
 
             } else if ("0".equals(opcion)) {
+
                 salir = true;
                 mostrarMensaje("Saliendo del juego...");
                 scanner.close();
