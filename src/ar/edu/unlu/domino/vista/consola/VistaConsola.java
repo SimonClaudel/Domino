@@ -26,12 +26,14 @@ public class VistaConsola implements IVista {
 
     @Override
     public String solicitarNombreJugador() {
+
         System.out.print("Nombre del jugador: ");
         return scanner.nextLine().trim();
     }
 
     @Override
     public void mostrarMensaje(String mensaje) {
+
         if (mensaje != null && !mensaje.isBlank()) {
             System.out.println(mensaje);
         }
@@ -39,6 +41,7 @@ public class VistaConsola implements IVista {
 
     @Override
     public void mostrarError(String error) {
+
         if (error != null && !error.isBlank()) {
             System.out.println("[ERROR] " + error);
         }
@@ -46,6 +49,7 @@ public class VistaConsola implements IVista {
 
     @Override
     public void mostrarMarcador(
+
             String turnoActual,
             int puntosJugador,
             int cantidadFichasRival,
@@ -65,42 +69,52 @@ public class VistaConsola implements IVista {
 
     @Override
     public void mostrarMano(List<Ficha> manoJugador) {
+
         System.out.println("Tu mano: " + manoJugador);
         System.out.println("------------------------------------------");
     }
 
     @Override
     public void mostrarFinRonda(ResultadoRondaDTO resultadoRonda) {
+
         System.out.println("\n*** RONDA TERMINADA ***");
         System.out.println(resultadoRonda);
     }
 
     @Override
     public void mostrarFinPartida(ResultadoPartidaDTO resultadoPartida) {
+
         System.out.println("\n*** PARTIDA TERMINADA ***");
         System.out.println(resultadoPartida);
     }
 
     @Override
     public void iniciar() {
+
         if (controlador == null) {
             mostrarError("La vista no tiene un controlador asignado.");
             return;
         }
 
         boolean salir = false;
+
         while (!salir) {
+
             String turnoActual = controlador.getTurnoActual();
             System.out.println("\n--- MENU [" + controlador.getNombreJugador() + "] ---");
+
             if (controlador.esMiTurno()) {
                 System.out.println("Estado: ES TU TURNO (Turno de: " + turnoActual + ")");
+
             } else if (!turnoActual.isBlank()) {
                 System.out.println("Estado: Esperando al rival (Turno de: " + turnoActual + ")");
+
             } else {
-                System.out.println("Estado: Sin ronda activa (si termino la ronda, el primer jugador puede iniciar la siguiente)");
+                System.out.println("Estado: Entre rondas / esperando inicio (si termino la ronda, se puede iniciar la siguiente)");
             }
+
             System.out.println("1. Ver estado actual");
-            System.out.println("2. Jugar ficha (lado1 lado2 IZQUIERDA|DERECHA)");
+            System.out.println("2. Jugar ficha (lado1 lado2 [IZQUIERDA|DERECHA])");
             System.out.println("3. Robar ficha");
             System.out.println("4. Iniciar siguiente ronda");
             System.out.println("0. Salir");
@@ -110,45 +124,61 @@ public class VistaConsola implements IVista {
 
             if ("1".equals(opcion)) {
                 controlador.solicitarEstado();
+
             } else if ("2".equals(opcion)) {
-                System.out.print("Escribi lado1 lado2 extremo (ej: 6 4 IZQUIERDA): ");
+
+                System.out.print("Escribi lado1 lado2 [IZQUIERDA|DERECHA] (extremo opcional en 1ra ficha): ");
                 String[] partes = scanner.nextLine().trim().split("\\s+");
 
-                if (partes.length == 3) {
+                if (partes.length == 2 || partes.length == 3) {
+
                     int lado1;
                     int lado2;
+
                     try {
                         lado1 = Integer.parseInt(partes[0]);
                         lado2 = Integer.parseInt(partes[1]);
+
                     } catch (NumberFormatException e) {
                         mostrarError("Los lados de la ficha deben ser numeros enteros.");
                         continue;
                     }
 
-                    Extremo extremo;
-                    try {
-                        extremo = Extremo.valueOf(partes[2].toUpperCase());
-                    } catch (IllegalArgumentException e) {
-                        mostrarError("Extremo invalido. Usa IZQUIERDA o DERECHA.");
-                        continue;
+                    Extremo extremo = null;
+
+                    if (partes.length == 3) {
+                        try {
+                            extremo = Extremo.valueOf(partes[2].toUpperCase());
+
+                        } catch (IllegalArgumentException e) {
+                            mostrarError("Extremo invalido. Usa IZQUIERDA o DERECHA.");
+                            continue;
+                        }
                     }
 
                     controlador.jugarFicha(lado1, lado2, extremo);
+
                 } else {
-                    mostrarError("Formato incorrecto. Ejemplo: 6 4 IZQUIERDA");
+                    mostrarError("Formato incorrecto. Ejemplo: 6 4 IZQUIERDA (o 2 4 para abrir)");
                 }
+
             } else if ("3".equals(opcion)) {
                 controlador.robarFicha();
+
             } else if ("4".equals(opcion)) {
                 controlador.iniciarSiguienteRonda();
+
             } else if ("0".equals(opcion)) {
+
                 salir = true;
                 mostrarMensaje("Saliendo del juego...");
                 scanner.close();
                 System.exit(0);
+
             } else {
                 mostrarError("Opcion no valida.");
             }
         }
     }
+
 }

@@ -191,11 +191,14 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
         if(ficha == null) {
             throw new IllegalArgumentException("La ficha no puede ser nula");
         }
-        if(extremo == null) {
-            throw new IllegalArgumentException("El extremo no puede ser nulo");
-        }
         if(mesa == null) {
            throw new IllegalStateException("La mesa no puede ser nula");
+        }
+
+        boolean mesaVacia = mesa.estaVacia();
+
+        if (!mesaVacia && extremo == null) {
+            throw new IllegalArgumentException("El extremo no puede ser nulo");
         }
 
         Jugador jugador = buscarJugadorPorNombre(nombreJugador);
@@ -205,11 +208,21 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
             throw new JugadaInvalidaException("El jugador no tiene esa ficha en la mano");
         }
 
-        if(!mesa.puedeColocarse(ficha, extremo)) {
-            throw new JugadaInvalidaException("La ficha no se puede colocar en el extremo indicado");
+        if (!jugador.getMano().contains(ficha)) {
+            throw new JugadaInvalidaException("El jugador no tiene esa ficha en la mano");
         }
 
-        mesa.colocarFicha(ficha, extremo);
+        if (mesaVacia) {
+            mesa.colocarFicha(ficha, Extremo.IZQUIERDA);
+        } else {
+
+            if (!mesa.puedeColocarse(ficha, extremo)) {
+                throw new JugadaInvalidaException("La ficha no se puede colocar en el extremo indicado");
+            }
+
+            mesa.colocarFicha(ficha, extremo);
+        }
+
         jugador.quitarFicha(ficha);
 
         if (!jugador.getMano().isEmpty()) {
@@ -440,7 +453,7 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
                 }
             }
         }
-        throw new JugadaInvalidaException("No se encontro un jugador con el nombre: " + nombreJugador);
+        return null;
     }
 
     private void validarTurnoJugador(Jugador jugador) throws JugadaInvalidaException {

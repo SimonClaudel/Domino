@@ -19,21 +19,26 @@ public class ControladorDomino implements IControladorRemoto {
     private String nombreJugador;
 
     public ControladorDomino(IVista vista) {
+
         if (vista == null) {
             throw new IllegalArgumentException("La vista no puede ser nula");
         }
+
         this.vista = vista;
         this.vista.setControlador(this);
     }
 
     public String getNombreJugador() {
+
         if (nombreJugador == null) {
             return "";
         }
+
         return nombreJugador;
     }
 
     public String getTurnoActual() {
+
         if (modelo == null) {
             return "";
         }
@@ -42,17 +47,22 @@ public class ControladorDomino implements IControladorRemoto {
             if (!modelo.hayRondaEnCurso()) {
                 return "";
             }
+
             String turno = modelo.turnoDeQuien();
+
             if (turno == null) {
                 return "";
             }
+
             return turno;
+
         } catch (RemoteException | RuntimeException e) {
             return "";
         }
     }
 
     public boolean esMiTurno() {
+
         if (modelo == null || nombreJugador == null || nombreJugador.isBlank()) {
             return false;
         }
@@ -61,11 +71,15 @@ public class ControladorDomino implements IControladorRemoto {
             if (!modelo.hayRondaEnCurso()) {
                 return false;
             }
+
             String turnoActual = modelo.turnoDeQuien();
+
             if (turnoActual == null) {
                 return false;
             }
+
             return turnoActual.equalsIgnoreCase(nombreJugador);
+
         } catch (RemoteException | RuntimeException e) {
             return false;
         }
@@ -73,6 +87,7 @@ public class ControladorDomino implements IControladorRemoto {
 
     @Override
     public <T extends IObservableRemoto> void setModeloRemoto(T modeloRemoto) throws RemoteException {
+
         if (modeloRemoto == null) {
             throw new IllegalArgumentException("El modelo remoto no puede ser nulo");
         }
@@ -85,6 +100,7 @@ public class ControladorDomino implements IControladorRemoto {
 
     @Override
     public void actualizar(IObservableRemoto modeloObservado, Object cambio) throws RemoteException {
+
         if (cambio instanceof EventoPartida evento) {
             manejarEvento(evento);
         } else if (cambio != null) {
@@ -93,34 +109,47 @@ public class ControladorDomino implements IControladorRemoto {
     }
 
     public boolean registrarJugador() {
+
         if (modelo == null) {
             vista.mostrarError("Aun no hay conexion con el servidor.");
             return false;
         }
 
         while (true) {
+
             String candidato = vista.solicitarNombreJugador();
+
             if (candidato == null || candidato.isBlank()) {
                 vista.mostrarError("El nombre del jugador no puede estar vacio.");
             } else {
+
                 String nombreLimpio = candidato.trim();
                 this.nombreJugador = nombreLimpio;
+
                 try {
+
                     modelo.conectarJugador(nombreLimpio);
                     vista.mostrarMensaje("Conectado a la partida como " + nombreJugador + ".");
                     return true;
+
                 } catch (NombreEnUsoException e) {
                     this.nombreJugador = null;
                     vista.mostrarError("Ese nombre ya esta en uso. Elegi otro.");
+
                 } catch (IllegalStateException e) {
+
                     this.nombreJugador = null;
                     vista.mostrarError("No se puede unir a la partida: " + e.getMessage());
                     return false;
+
                 } catch (RemoteException e) {
+
                     this.nombreJugador = null;
                     vista.mostrarError("Error remoto al conectar: " + e.getMessage());
                     return false;
+
                 } catch (RuntimeException e) {
+
                     this.nombreJugador = null;
                     vista.mostrarError(e.getMessage());
                     return false;
@@ -134,6 +163,7 @@ public class ControladorDomino implements IControladorRemoto {
     }
 
     public void jugarFicha(int lado1, int lado2, Extremo extremo) {
+
         if (modelo == null) {
             vista.mostrarError("Aun no hay conexion con el modelo.");
             return;
@@ -142,24 +172,25 @@ public class ControladorDomino implements IControladorRemoto {
             vista.mostrarError("Primero tenes que conectarte con un nombre.");
             return;
         }
-        if (extremo == null) {
-            vista.mostrarError("El extremo no puede ser nulo.");
-            return;
-        }
 
         try {
+
             Ficha ficha = new Ficha(lado1, lado2);
             modelo.jugarFicha(nombreJugador, ficha, extremo);
+
         } catch (JugadaInvalidaException e) {
             vista.mostrarError("Jugada invalida: " + e.getMessage());
+
         } catch (RemoteException e) {
             vista.mostrarError("Error remoto al jugar ficha: " + e.getMessage());
+
         } catch (RuntimeException e) {
             vista.mostrarError(e.getMessage());
         }
     }
 
     public void robarFicha() {
+
         if (modelo == null) {
             vista.mostrarError("Aun no hay conexion con el modelo.");
             return;
@@ -171,16 +202,20 @@ public class ControladorDomino implements IControladorRemoto {
 
         try {
             modelo.robarFicha(nombreJugador);
+
         } catch (RoboInvalidoException e) {
             vista.mostrarError("No se puede robar ficha: " + e.getMessage());
+
         } catch (RemoteException e) {
             vista.mostrarError("Error remoto al robar ficha: " + e.getMessage());
+
         } catch (RuntimeException e) {
             vista.mostrarError(e.getMessage());
         }
     }
 
     public void iniciarSiguienteRonda() {
+
         if (modelo == null) {
             vista.mostrarError("Aun no hay conexion con el modelo.");
             return;
@@ -192,35 +227,47 @@ public class ControladorDomino implements IControladorRemoto {
 
         try {
             modelo.iniciarSiguienteRonda(nombreJugador);
+
         } catch (RemoteException e) {
             vista.mostrarError("Error remoto al iniciar siguiente ronda: " + e.getMessage());
+
         } catch (RuntimeException e) {
             vista.mostrarError(e.getMessage());
         }
     }
 
     private void manejarEvento(EventoPartida evento) {
+
         if (evento == EventoPartida.JUGADOR_CONECTADO) {
             vista.mostrarMensaje("Evento: un jugador se conecto a la partida.");
             consultarYMostrarEstado(false);
+
         } else if (evento == EventoPartida.RONDA_INICIADA) {
             vista.mostrarMensaje("Evento: la ronda ha iniciado.");
             consultarYMostrarEstado(false);
+
         } else if (evento == EventoPartida.TURNO_ACTUALIZADO) {
             consultarYMostrarEstado(false);
+
         } else if (evento == EventoPartida.RONDA_TERMINADA) {
             consultarYMostrarEstado(true);
+
             try {
+
                 ResultadoRondaDTO resultadoRonda = modelo.resultadoRonda();
                 vista.mostrarFinRonda(resultadoRonda);
+
             } catch (RemoteException | RuntimeException e) {
                 vista.mostrarError("No se pudo obtener el resultado de la ronda: " + e.getMessage());
             }
+
         } else if (evento == EventoPartida.PARTIDA_TERMINADA) {
             consultarYMostrarEstado(true);
+
             try {
                 ResultadoPartidaDTO resultadoPartida = modelo.resultadoPartida();
                 vista.mostrarFinPartida(resultadoPartida);
+
             } catch (RemoteException | RuntimeException e) {
                 vista.mostrarError("No se pudo obtener el resultado de la partida: " + e.getMessage());
             }
@@ -230,6 +277,7 @@ public class ControladorDomino implements IControladorRemoto {
     }
 
     private void consultarYMostrarEstado(boolean forzarConsulta) {
+
         if (modelo == null) {
             vista.mostrarError("Aun no hay conexion con el modelo.");
             return;
@@ -237,11 +285,20 @@ public class ControladorDomino implements IControladorRemoto {
 
         try {
             if (!forzarConsulta && !modelo.hayRondaEnCurso()) {
-                vista.mostrarMensaje("Esperando a que inicie la ronda...");
+
+                EstadoMesaDTO mesaActual = modelo.estadoMesa();
+                boolean yaHuboJugadas = mesaActual != null && mesaActual.getFichasColocadas() != null && !mesaActual.getFichasColocadas().isEmpty();
+
+                if (yaHuboJugadas) {
+                    vista.mostrarMensaje("La ronda finalizo. Se puede iniciar la siguiente ronda.");
+                } else {
+                    vista.mostrarMensaje("Esperando a que inicie la ronda...");
+                }
                 return;
             }
 
             String turnoActual = "";
+
             if (modelo.hayRondaEnCurso()) {
                 turnoActual = modelo.turnoDeQuien();
             }
@@ -251,6 +308,7 @@ public class ControladorDomino implements IControladorRemoto {
             List<Ficha> mano = Collections.emptyList();
 
             if (nombreJugador != null && !nombreJugador.isBlank()) {
+
                 puntos = modelo.puntosDeJugador(nombreJugador);
                 fichasRival = modelo.cantidadFichasRival(nombreJugador);
                 mano = modelo.manoJugador(nombreJugador);
@@ -262,8 +320,10 @@ public class ControladorDomino implements IControladorRemoto {
             vista.mostrarMarcador(turnoActual, puntos, fichasRival, fichasPozo);
             vista.mostrarMesa(mesa);
             vista.mostrarMano(mano);
+
         } catch (RemoteException e) {
             vista.mostrarError("Error remoto al consultar el estado: " + e.getMessage());
+
         } catch (RuntimeException e) {
             vista.mostrarError("No se pudo actualizar la vista: " + e.getMessage());
         }
