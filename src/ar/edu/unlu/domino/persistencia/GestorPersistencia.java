@@ -4,6 +4,7 @@ import ar.edu.unlu.domino.modelo.EstadoPartidaGuardada;
 import ar.edu.unlu.domino.modelo.Ranking;
 
 import java.io.*;
+import java.nio.file.Path;
 
 public class GestorPersistencia {
 
@@ -34,7 +35,10 @@ public class GestorPersistencia {
         File carpetaPadre = archivo.getParentFile();
 
         if (carpetaPadre != null && !carpetaPadre.exists()) {
-            carpetaPadre.mkdirs();
+
+            if (!carpetaPadre.mkdirs() && !carpetaPadre.exists()) {
+                throw new IOException("No se pudo crear la carpeta de guardado: " + carpetaPadre.getPath());
+            }
         }
 
         try (FileOutputStream fos = new FileOutputStream(archivo);
@@ -74,11 +78,14 @@ public class GestorPersistencia {
             throw new IllegalArgumentException("El ranking no puede ser nulo.");
         }
 
-        File archivo = new File(carpetaBase, "ranking.dat");
+        File archivo = resolverArchivoRanking();
         File carpetaPadre = archivo.getParentFile();
 
         if (carpetaPadre != null && !carpetaPadre.exists()) {
-            carpetaPadre.mkdirs();
+
+            if (!carpetaPadre.mkdirs() && !carpetaPadre.exists()) {
+                throw new IOException("No se pudo crear la carpeta de ranking: " + carpetaPadre.getPath());
+            }
         }
 
         try (FileOutputStream fos = new FileOutputStream(archivo);
@@ -112,7 +119,7 @@ public class GestorPersistencia {
         }
     }
 
-    private File resolverArchivo(String nombreArchivo) {
+    private File resolverArchivo(String nombreArchivo) throws IOException {
 
         String nombreLimpio;
 
@@ -120,12 +127,36 @@ public class GestorPersistencia {
             nombreLimpio = "partida_guardada.dat";
 
         } else {
-            nombreLimpio = nombreArchivo.trim();
+            nombreLimpio = new File(nombreArchivo.trim()).getName();
+
+            if (nombreLimpio.isBlank() || ".".equals(nombreLimpio) || "..".equals(nombreLimpio)) {
+                nombreLimpio = "partida_guardada.dat";
+            }
 
             if (!nombreLimpio.endsWith(".dat")) {
                 nombreLimpio = nombreLimpio + ".dat";
             }
         }
-        return new File(carpetaBase, nombreLimpio);
+
+        Path basePath = new File(carpetaBase).toPath().toAbsolutePath().normalize();
+        Path destinoPath = basePath.resolve(nombreLimpio).normalize();
+
+        if (!destinoPath.startsWith(basePath) || destinoPath.equals(basePath)) {
+            throw new IOException("Ruta de archivo invalida fuera de la carpeta permitida.");
+        }
+        return destinoPath.toFile();
     }
+
+    private File resolverArchivoRanking() throws IOException {
+
+        Path basePath = new File(carpetaBase).toPath().toAbsolutePath().normalize();
+        Path destinoPath = basePath.resolve("ranking.dat").normalize();
+
+        if (!destinoPath.startsWith(basePath) || destinoPath.equals(basePath)) {
+            throw new IOException("Ruta de ranking invalida.");
+        }
+
+        return destinoPath.toFile();
+    }
+
 }

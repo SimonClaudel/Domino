@@ -213,10 +213,6 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
         Jugador jugador = buscarJugadorPorNombre(nombreJugador);
         validarTurnoJugador(jugador);
 
-        if(!jugador.getMano().contains(ficha)) {
-            throw new JugadaInvalidaException("El jugador no tiene esa ficha en la mano");
-        }
-
         if (!jugador.getMano().contains(ficha)) {
             throw new JugadaInvalidaException("El jugador no tiene esa ficha en la mano");
         }
@@ -491,30 +487,32 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
         }
     }
 
-    public synchronized void conectarJugador(String nombreJugador) throws RemoteException ,NombreEnUsoException {
+    public synchronized void conectarJugador(String nombreJugador) throws RemoteException, NombreEnUsoException {
 
         if (jugadores.size() >= MAX_JUGADORES) {
             throw new IllegalStateException("La partida ya tiene la cantidad maxima de jugadores");
         }
+
         if (nombreJugador == null || nombreJugador.isBlank()) {
             throw new IllegalArgumentException("El nombre del jugador no puede ser nulo o vacio");
-        }
-        if (buscarJugadorPorNombre(nombreJugador) != null) {
-            throw new NombreEnUsoException("Ya existe un jugador con el nombre: " + nombreJugador);
         }
 
         String nombreLimpio = nombreJugador.trim();
 
-        for (Jugador jugadorExistente: jugadores) {
+        if (buscarJugadorPorNombre(nombreJugador) != null) {
+            throw new NombreEnUsoException("Ya existe un jugador con el nombre: " + nombreJugador);
+        }
 
-            if (jugadorExistente != null && jugadorExistente.getNombre() != null) {
-                if (jugadorExistente.getNombre().trim().equalsIgnoreCase(nombreLimpio)) {
-                    throw new NombreEnUsoException ("Ya existe un jugador conectado con el nombre: " + nombreLimpio);
-                }
+        for (Jugador jugadorExistente : jugadores) {
+
+            if (jugadorExistente != null && jugadorExistente.getNombre() != null && jugadorExistente.getNombre().equalsIgnoreCase(nombreLimpio)) {
+
+                throw new NombreEnUsoException("Ya existe un jugador conectado con el nombre: " + nombreLimpio);
             }
         }
 
         Jugador nuevoJugador = new Jugador(nombreLimpio);
+
         jugadores.add(nuevoJugador);
         notificarObservadores(EventoPartida.JUGADOR_CONECTADO);
 
