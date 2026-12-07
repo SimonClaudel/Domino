@@ -134,6 +134,7 @@ public class ControladorDomino implements IControladorRemoto {
                     return true;
 
                 } catch (NombreEnUsoException e) {
+
                     this.nombreJugador = null;
                     vista.mostrarError("Ese nombre ya esta en uso. Elegi otro.");
 
@@ -166,10 +167,12 @@ public class ControladorDomino implements IControladorRemoto {
     public void jugarFicha(int lado1, int lado2, Extremo extremo) {
 
         if (modelo == null) {
+
             vista.mostrarError("Aun no hay conexion con el modelo.");
             return;
         }
         if (nombreJugador == null || nombreJugador.isBlank()) {
+
             vista.mostrarError("Primero tenes que conectarte con un nombre.");
             return;
         }
@@ -293,6 +296,13 @@ public class ControladorDomino implements IControladorRemoto {
                 if (yaHuboJugadas) {
                     vista.mostrarMensaje("La ronda finalizo. Se puede iniciar la siguiente ronda.");
                 } else {
+                    if (nombreJugador != null && !nombreJugador.isBlank()) {
+                        try {
+                            modelo.cantidadFichasRival(nombreJugador);
+                            return;
+                        } catch (RuntimeException ignored) {
+                        }
+                    }
                     vista.mostrarMensaje("Esperando a que inicie la ronda...");
                 }
                 return;

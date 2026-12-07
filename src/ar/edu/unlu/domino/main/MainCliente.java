@@ -26,7 +26,7 @@ public class MainCliente {
         } catch (IllegalArgumentException e) {
 
             System.out.println("[ERROR] " + e.getMessage());
-            System.exit(0);
+            System.exit(1);
             return;
         }
 
@@ -43,25 +43,25 @@ public class MainCliente {
                 if (registrado) {
                     vista.iniciar();
                 } else {
-                    System.exit(0);
+                    System.exit(1);
                 }
             } else {
 
                 vista.mostrarError("No se pudo obtener el controlador remoto al iniciar el cliente.");
-                System.exit(0);
+                System.exit(1);
             }
 
         } catch (RemoteException e) {
             vista.mostrarError("Error remoto en el cliente: " + e.getMessage());
-            System.exit(0);
+            System.exit(1);
 
         } catch (RMIMVCException e) {
             vista.mostrarError("Error del framework en el cliente: " + e.getMessage());
-            System.exit(0);
+            System.exit(1);
 
         } catch (RuntimeException e) {
             vista.mostrarError("Error en el cliente: " + e.getMessage());
-            System.exit(0);
+            System.exit(1);
         }
     }
 

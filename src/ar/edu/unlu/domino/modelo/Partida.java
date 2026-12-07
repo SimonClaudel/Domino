@@ -74,17 +74,13 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
             jugador.vaciarMano();
         }
 
-        try {
-            for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 7; i++) {
 
-                for (Jugador jugador : jugadores) {
+            for (Jugador jugador : jugadores) {
 
-                    Ficha ficha = pozo.robar();
-                    jugador.recibirFicha(ficha);
-                }
+                Ficha ficha = pozo.robar();
+                jugador.recibirFicha(ficha);
             }
-        } catch (IllegalStateException e) {
-            throw new IllegalStateException("No hay suficientes fichas en el pozo para repartir", e);
         }
 
         if(esPrimeraRonda) {
@@ -279,12 +275,13 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
         this.esPrimeraRonda = false;
 
         if (ganador.getPuntosAcumulados() >= puntajeObjetivo) {
+
             estado = EstadoPartida.PARTIDA_TERMINADA;
+            ranking.registrarVictoria(ganador.getNombre());
+
         } else {
             estado = EstadoPartida.RONDA_TERMINADA;
         }
-
-        ranking.registrarVictoria(ganador.getNombre());
 
         try {
             gestorPersistencia.guardarRanking(ranking);
@@ -387,7 +384,7 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
     public EstadoMesaDTO obtenerEstadoMesaDTO() {
 
         if (mesa == null) {
-            throw new IllegalStateException("La mesa no esta inicializada");
+            return new EstadoMesaDTO(new java.util.ArrayList<>(), null, null);
         }
 
         return mesa.obtenerEstadoDTO();
@@ -602,6 +599,29 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
 
         if (snapshot.getJugadores() == null || snapshot.getJugadores().size() < 2) {
             throw new IllegalStateException("El archivo guardado no contiene al menos 2 jugadores.");
+        }
+
+        boolean primerJugadorCoincide = false;
+        boolean segundoJugadorCoincide = false;
+
+        for (Jugador jugadorActual : this.jugadores) {
+
+            for (Jugador jugadorGuardado : snapshot.getJugadores()) {
+
+                if (jugadorActual.getNombre() != null && jugadorActual.getNombre().equalsIgnoreCase(jugadorGuardado.getNombre())) {
+
+                    if (!primerJugadorCoincide) {
+                        primerJugadorCoincide = true;
+
+                    } else {
+                        segundoJugadorCoincide = true;
+                    }
+                }
+            }
+        }
+
+        if (!primerJugadorCoincide || !segundoJugadorCoincide) {
+            throw new IllegalStateException("Los jugadores conectados no coinciden con los de la partida guardada.");
         }
 
         this.estado = snapshot.getEstado();
