@@ -739,15 +739,6 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
     }
 
     @Override
-    public void notificarObservadores(EventoPartida evento) throws RemoteException {
-
-        if (evento == null) {
-            throw new IllegalArgumentException("El evento de partida no puede ser nulo");
-        }
-        super.notificarObservadores(evento);
-    }
-
-    @Override
     public boolean hayRondaEnCurso() throws RemoteException {
         return estado == EstadoPartida.RONDA_EN_CURSO;
     }

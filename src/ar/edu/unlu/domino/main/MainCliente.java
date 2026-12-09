@@ -3,6 +3,7 @@ package ar.edu.unlu.domino.main;
 import ar.edu.unlu.domino.controlador.ControladorDomino;
 import ar.edu.unlu.domino.vista.IVista;
 import ar.edu.unlu.domino.vista.consola.VistaConsola;
+import ar.edu.unlu.domino.vista.grafica.VistaGrafica;
 import ar.edu.unlu.rmimvc.RMIMVCException;
 import ar.edu.unlu.rmimvc.cliente.Cliente;
 import ar.edu.unlu.rmimvc.cliente.IControladorRemoto;
@@ -17,10 +18,14 @@ public class MainCliente {
 
         String ipCliente = "127.0.0.1";
         String ipServidor = "127.0.0.1";
+
         int puertoServidor = 8888;
         int puertoCliente;
 
+        IVista vista;
+
         try {
+            vista = resolverVista();
             puertoCliente = resolverPuertoCliente(args);
 
         } catch (IllegalArgumentException e) {
@@ -30,7 +35,6 @@ public class MainCliente {
             return;
         }
 
-        IVista vista = new VistaConsola();
         ControladorDomino controlador = new ControladorDomino(vista);
         Cliente cliente = new Cliente(ipCliente, puertoCliente, ipServidor, puertoServidor);
 
@@ -62,6 +66,36 @@ public class MainCliente {
         } catch (RuntimeException e) {
             vista.mostrarError("Error en el cliente: " + e.getMessage());
             System.exit(1);
+        }
+    }
+
+    private static IVista resolverVista() {
+
+        System.out.println("Elegi la vista a ejecutar:");
+        System.out.println("1. Vista grafica");
+        System.out.println("2. Vista consola");
+        System.out.print("Opcion: ");
+
+        try {
+            BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
+            String linea = reader.readLine();
+
+            if (linea == null || linea.isBlank()) {
+                throw new IllegalArgumentException("La opcion de vista no puede estar vacia.");
+            }
+
+            String opcion = linea.trim();
+
+            if ("1".equals(opcion)) {
+                return new VistaGrafica();
+            } else if ("2".equals(opcion)) {
+                return new VistaConsola();
+            } else {
+                throw new IllegalArgumentException("Opcion de vista invalida. Debe ser 1 o 2.");
+            }
+
+        } catch (IOException e) {
+            throw new IllegalArgumentException("No se pudo leer la opcion de vista: " + e.getMessage(), e);
         }
     }
 

@@ -43,7 +43,5 @@ public interface IModelo extends IObservableRemoto {
 
     public void agregarObservador(IObservadorRemoto o) throws RemoteException;
 
-    public void notificarObservadores(EventoPartida evento) throws RemoteException;
-
     public List<JugadorRankingDTO> obtenerTop5() throws RemoteException;
 }
