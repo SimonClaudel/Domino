@@ -16,7 +16,7 @@ import java.util.List;
 public class ControladorDomino implements IControladorRemoto {
 
     private IModelo modelo;
-    private final IVista vista;
+    private IVista vista;
     private String nombreJugador;
 
     public ControladorDomino(IVista vista) {
@@ -457,6 +457,34 @@ public class ControladorDomino implements IControladorRemoto {
                 vista.mostrarError("No se pudo obtener el Top 5: " + e.getMessage());
             }
         }
+    }
+
+    public void setVista(IVista vista) {
+
+        if (vista == null) {
+            throw new IllegalArgumentException("La vista no puede ser nula");
+        }
+
+        this.vista = vista;
+        this.vista.setControlador(this);
+    }
+
+    public Integer obtenerTipoVistaPartida() throws RemoteException {
+
+        if (modelo == null) {
+            return null;
+        }
+
+        return modelo.obtenerTipoVistaPartida();
+    }
+
+    public int registrarTipoVistaPartida(int tipoVista) throws RemoteException {
+
+        if (modelo == null) {
+            throw new IllegalStateException("Aun no hay conexion con el modelo.");
+        }
+
+        return modelo.registrarTipoVistaPartida(tipoVista);
     }
 
 }

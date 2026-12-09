@@ -1,7 +1,10 @@
 # Dominó
 
-Dominó para 2 jugadores, hecho en Java con el patrón **MVC** y la librería **RMI-MVC** (`LibreriaRMIMVC.jar`).
-La partida se juega a **100 puntos**.
+Dominó en red para **2 jugadores**, hecho en Java con los patrones **MVC** y **Observer** sobre la librería **RMI-MVC** de la cátedra (`LibreriaRMIMVC.jar`).
+
+
+- Hay **dos interfaces jugables** sobre el mismo modelo.
+- La partida se juega a **100 puntos**.
 
 ## Diagrama de clases
 
@@ -17,7 +20,10 @@ classDiagram
         +jugarFicha(String nombre, Ficha ficha, Extremo extremo) void
         +robarFicha(String nombre) void
         +iniciarSiguienteRonda(String nombre) void
+        +guardarPartida(String nombreArchivo) void
+        +cargarPartida(String nombreArchivo) void
         +hayJugadaPosible(String nombre) boolean
+        +hayRondaEnCurso() boolean
         +manoJugador(String nombre) List~Ficha~
         +estadoMesa() EstadoMesaDTO
         +turnoDeQuien() String
@@ -26,16 +32,16 @@ classDiagram
         +cantidadFichasPozo() int
         +resultadoRonda() ResultadoRondaDTO
         +resultadoPartida() ResultadoPartidaDTO
-        +hayRondaEnCurso() boolean
+        +obtenerTop5() List~JugadorRankingDTO~
     }
 
     class Partida {
         -int MAX_JUGADORES = 2$
         -int puntajeObjetivo = 100
         -List~Jugador~ jugadores
+        -boolean esPrimeraRonda
         -int indiceMano
         -int indiceTurno
-        -boolean esPrimeraRonda
         -EstadoPartida estado
         -String ultimoGanadorRonda
         -int ultimosPuntosGanados
@@ -46,9 +52,10 @@ classDiagram
         -estaRondaBloqueada() boolean
         -resolverRondaBloqueada() void
         -finalizarRonda(Jugador ganador, MotivoFinRonda motivo) void
-        +getGanadorPartida() Jugador
-        +getJugadorActual() Jugador
-        +estaPartidaTerminada() boolean
+        -getGanadorPartida() Jugador
+        -buscarJugadorPorNombre(String nombre) Jugador
+        -validarTurnoJugador(Jugador jugador) void
+        -notificarCambioEstado() void
     }
 
     class Jugador {
@@ -59,6 +66,8 @@ classDiagram
         +recibirFicha(Ficha ficha) void
         +quitarFicha(Ficha ficha) void
         +tieneFicha(Ficha ficha) boolean
+        +cantidadFichas() int
+        +getMano() List~Ficha~
         +calcularPuntosMano() int
         +sumarPuntos(int puntos) void
         +vaciarMano() void
@@ -92,6 +101,32 @@ classDiagram
         +invertida() Ficha
     }
 
+    class Ranking {
+        -Map~String,Integer~ victoriasPorJugador
+        +registrarVictoria(String nombre) void
+        +obtenerTop5() List~JugadorRankingDTO~
+        +reemplazar(Ranking otro) void
+    }
+
+    class GestorPersistencia {
+        -String carpetaBase
+        +guardar(String nombreArchivo, EstadoPartidaGuardada estado) void
+        +cargar(String nombreArchivo) EstadoPartidaGuardada
+        +guardarRanking(Ranking ranking) void
+        +cargarRanking() Ranking
+        -resolverArchivo(String nombreArchivo) File
+        -resolverArchivoRanking() File
+    }
+
+    class EstadoPartidaGuardada {
+        -EstadoPartida estado
+        -List~Jugador~ jugadores
+        -Mesa mesa
+        -Pozo pozo
+        -int indiceTurnoActual
+        -String nombreTurnoActual
+    }
+
     class EstadoPartida {
         <<enumeration>>
         ESPERANDO_JUGADORES
@@ -116,12 +151,20 @@ classDiagram
     Partida "1" *-- "2" Jugador
     Partida "1" *-- "1" Mesa
     Partida "1" *-- "1" Pozo
+    Partida "1" *-- "1" Ranking
+    Partida "1" *-- "1" GestorPersistencia
     Pozo "1" *-- "0..28" Ficha
     Mesa "1" o-- "0..28" Ficha
     Jugador "1" o-- "0..*" Ficha : mano
     Partida --> EstadoPartida
     Partida --> MotivoFinRonda
     Mesa ..> Extremo
+    Partida ..> EstadoPartidaGuardada : arma al guardar
+    GestorPersistencia ..> EstadoPartidaGuardada : serializa
+    GestorPersistencia ..> Ranking : serializa
+    EstadoPartidaGuardada o-- Jugador
+    EstadoPartidaGuardada o-- Mesa
+    EstadoPartidaGuardada o-- Pozo
 ```
 
 ### Arquitectura MVC + RMI, DTOs y excepciones
@@ -132,15 +175,20 @@ classDiagram
 
     class IObservableRemoto {
         <<interface>>
+        +agregarObservador(IObservadorRemoto o) void
+        +removerObservador(IObservadorRemoto o) void
+        +notificarObservadores(Object cambio) void
     }
     class ObservableRemoto {
         <<abstract>>
-        +notificarObservadores(Object cambio) void
+    }
+    class IObservadorRemoto {
+        <<interface>>
+        +actualizar(IObservableRemoto modelo, Object cambio) void
     }
     class IControladorRemoto {
         <<interface>>
         +setModeloRemoto(T modelo) void
-        +actualizar(IObservableRemoto modelo, Object cambio) void
     }
 
     class IModelo {
@@ -152,11 +200,16 @@ classDiagram
         -IModelo modelo
         -IVista vista
         -String nombreJugador
+        +setModeloRemoto(T modeloRemoto) void
+        +actualizar(IObservableRemoto modelo, Object cambio) void
         +registrarJugador() boolean
         +solicitarEstado() void
         +jugarFicha(int lado1, int lado2, Extremo extremo) void
         +robarFicha() void
         +iniciarSiguienteRonda() void
+        +guardarPartida(String nombreArchivo) void
+        +cargarPartida(String nombreArchivo) void
+        +mostrarTop5() void
         +getNombreJugador() String
         +getTurnoActual() String
         +esMiTurno() boolean
@@ -181,7 +234,18 @@ classDiagram
         -ControladorDomino controlador
         -Scanner scanner
     }
-    class VistaGrafica
+    class VistaGrafica {
+        -ControladorDomino controlador
+        -JFrame ventana
+        -EstadoMesaDTO ultimaMesa
+        -List~Ficha~ ultimaMano
+        -alSeleccionarFicha(Ficha ficha) void
+        -ejecutarEnUI(Runnable tarea) void
+        -redibujarMesa() void
+        -redibujarMano() void
+        -redibujarPozo() void
+        -redibujarDorsoRival() void
+    }
 
     class EventoPartida {
         <<enumeration>>
@@ -207,6 +271,10 @@ classDiagram
         -String ganador
         -Map~String,Integer~ puntajesFinales
     }
+    class JugadorRankingDTO {
+        -String nombre
+        -int victorias
+    }
 
     class RuntimeException
     class JugadaInvalidaException
@@ -218,40 +286,71 @@ classDiagram
     }
     class MainCliente {
         +main(String[] args)$ void
+        -resolverVista()$ IVista
+        -resolverPuertoCliente(String[] args)$ int
+        -parsearPuerto(String texto)$ int
     }
 
-    IObservableRemoto <|-- IModelo
     IObservableRemoto <|.. ObservableRemoto
+    IObservableRemoto <|-- IModelo
     ObservableRemoto <|-- Partida
     IModelo <|.. Partida
+    IObservadorRemoto <|-- IControladorRemoto
     IControladorRemoto <|.. ControladorDomino
     IVista <|.. VistaConsola
+    IVista <|.. VistaGrafica
 
-    ControladorDomino --> IModelo : usa (RMI)
-    ControladorDomino --> IVista : usa
+    ControladorDomino --> IModelo : consulta y ordena (RMI)
+    ControladorDomino --> IVista : muestra
     VistaConsola --> ControladorDomino : acciones del usuario
-    IVista ..> EstadoMesaDTO : muestra
-    IVista ..> ResultadoRondaDTO : muestra
-    IVista ..> ResultadoPartidaDTO : muestra
-    Partida ..> EventoPartida : notifica
+    VistaGrafica --> ControladorDomino : acciones del usuario
+    Partida ..> IObservadorRemoto : notifica EventoPartida
+    Partida ..> EventoPartida : emite
     Partida ..> EstadoMesaDTO : devuelve
     Partida ..> ResultadoRondaDTO : devuelve
     Partida ..> ResultadoPartidaDTO : devuelve
+    Partida ..> JugadorRankingDTO : devuelve
+    IVista ..> EstadoMesaDTO : muestra
+    IVista ..> ResultadoRondaDTO : muestra
+    IVista ..> ResultadoPartidaDTO : muestra
 
     RuntimeException <|-- JugadaInvalidaException
     RuntimeException <|-- RoboInvalidoException
     RuntimeException <|-- NombreEnUsoException
 
-    MainServidor ..> Partida : crea
+    MainServidor ..> Partida : crea y publica
     MainCliente ..> ControladorDomino : crea
-    MainCliente ..> VistaConsola : crea
+    MainCliente ..> VistaConsola : crea (opción 2)
+    MainCliente ..> VistaGrafica : crea (opción 1)
 ```
 
-> `VistaGrafica` todavía está vacía.
+### Jugar una ficha (secuencia)
+
+```mermaid
+sequenceDiagram
+    actor U as Jugador
+    participant V as Vista (grafica o consola)
+    participant C as ControladorDomino (cliente)
+    participant P as Partida (servidor)
+    participant M as Mesa
+    participant J as Jugador (modelo)
+    participant CO as ControladorDomino (cada cliente)
+
+    U->>V: elige ficha (y extremo)
+    V->>C: jugarFicha(lado1, lado2, extremo)
+    C->>P: jugarFicha(nombre, ficha, extremo) por RMI
+    P->>P: valida estado, turno y que tenga la ficha
+    P->>M: puedeColocarse / colocarFicha
+    P->>J: quitarFicha
+    P->>P: avanzarTurno + resolverTurno (pase, bloqueo) o finalizarRonda
+    P-->>CO: actualizar(EventoPartida) a todos los observadores
+    CO->>P: consultas: turno, puntos, mano, mesa, pozo
+    CO->>V: mostrarMarcador, mostrarMesa, mostrarMano
+    Note over P,C: si hay error, la excepcion vuelve solo a quien llamo
+```
 
 ## Cómo ejecutarlo
 
 1. Agregar `LibreriaRMIMVC.jar` al classpath.
 2. Ejecutar `MainServidor`, que levanta el servidor en `127.0.0.1:8888`.
-3. Ejecutar `MainCliente` dos veces, una por jugador, con puertos distintos (por ejemplo `9001` y `9002`). El puerto se ingresa por consola.
-4. En cada consola, ingresar el nombre del jugador y usar el menú de `VistaConsola`
+3. Ejecutar `MainCliente` una vez por jugador.

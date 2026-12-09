@@ -22,54 +22,63 @@ public class MainCliente {
         int puertoServidor = 8888;
         int puertoCliente;
 
-        IVista vista;
-
         try {
-            vista = resolverVista();
             puertoCliente = resolverPuertoCliente(args);
-
         } catch (IllegalArgumentException e) {
-
             System.out.println("[ERROR] " + e.getMessage());
             System.exit(1);
             return;
         }
 
-        ControladorDomino controlador = new ControladorDomino(vista);
+        VistaConsola vistaInicial = new VistaConsola();
+        ControladorDomino controlador = new ControladorDomino(vistaInicial);
         Cliente cliente = new Cliente(ipCliente, puertoCliente, ipServidor, puertoServidor);
 
         try {
             IControladorRemoto controladorRemoto = cliente.iniciar(controlador);
 
             if (controladorRemoto != null) {
+                Integer tipoVista = controlador.obtenerTipoVistaPartida();
+
+                if (tipoVista == null) {
+                    int opcionElegida = solicitarOpcionVista();
+                    tipoVista = controlador.registrarTipoVistaPartida(opcionElegida);
+                } else {
+                    System.out.println("La partida ya tiene configurada la vista "
+                            + (tipoVista == 1 ? "grafica" : "consola")
+                            + ". Entrando directamente...");
+                }
+
+                IVista vistaDefinitiva = crearVistaPorTipo(tipoVista);
+                controlador.setVista(vistaDefinitiva);
+
                 boolean registrado = controlador.registrarJugador();
 
                 if (registrado) {
-                    vista.iniciar();
+                    vistaDefinitiva.iniciar();
                 } else {
                     System.exit(1);
                 }
             } else {
-
-                vista.mostrarError("No se pudo obtener el controlador remoto al iniciar el cliente.");
+                vistaInicial.mostrarError("No se pudo obtener el controlador remoto al iniciar el cliente.");
                 System.exit(1);
             }
 
         } catch (RemoteException e) {
-            vista.mostrarError("Error remoto en el cliente: " + e.getMessage());
+            vistaInicial.mostrarError("Error remoto en el cliente: " + e.getMessage());
             System.exit(1);
 
         } catch (RMIMVCException e) {
-            vista.mostrarError("Error del framework en el cliente: " + e.getMessage());
+            vistaInicial.mostrarError("Error del framework en el cliente: " + e.getMessage());
             System.exit(1);
 
         } catch (RuntimeException e) {
-            vista.mostrarError("Error en el cliente: " + e.getMessage());
+            vistaInicial.mostrarError("Error en el cliente: " + e.getMessage());
             System.exit(1);
         }
     }
 
-    private static IVista resolverVista() {
+    private static int solicitarOpcionVista() {
 
         System.out.println("Elegi la vista a ejecutar:");
         System.out.println("1. Vista grafica");
@@ -87,15 +96,25 @@ public class MainCliente {
             String opcion = linea.trim();
 
             if ("1".equals(opcion)) {
-                return new VistaGrafica();
+                return 1;
             } else if ("2".equals(opcion)) {
-                return new VistaConsola();
+                return 2;
             } else {
                 throw new IllegalArgumentException("Opcion de vista invalida. Debe ser 1 o 2.");
             }
 
         } catch (IOException e) {
             throw new IllegalArgumentException("No se pudo leer la opcion de vista: " + e.getMessage(), e);
+        }
+    }
+
+    private static IVista crearVistaPorTipo(int tipoVista) {
+        if (tipoVista == 1) {
+            return new VistaGrafica();
+        } else if (tipoVista == 2) {
+            return new VistaConsola();
+        } else {
+            throw new IllegalArgumentException("Tipo de vista invalido: " + tipoVista);
         }
     }
 

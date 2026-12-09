@@ -33,6 +33,7 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
     private MotivoFinRonda ultimoMotivoFinRonda;
     private final GestorPersistencia gestorPersistencia = new GestorPersistencia();
     private final Ranking ranking = new Ranking();
+    private Integer tipoVistaElegida = null;
 
 
     public Partida() {
@@ -746,6 +747,23 @@ public class Partida extends ObservableRemoto implements Serializable, IModelo {
     @Override
     public synchronized List<JugadorRankingDTO> obtenerTop5() throws RemoteException {
         return ranking.obtenerTop5();
+    }
+
+    @Override
+    public synchronized Integer obtenerTipoVistaPartida() throws RemoteException {
+        return this.tipoVistaElegida;
+    }
+
+    @Override
+    public synchronized int registrarTipoVistaPartida(int tipoVista) throws RemoteException {
+
+        if (tipoVista != 1 && tipoVista != 2) {
+            throw new IllegalArgumentException("Tipo de vista invalido: " + tipoVista);
+        }
+        if (this.tipoVistaElegida == null) {
+            this.tipoVistaElegida = tipoVista;
+        }
+        return this.tipoVistaElegida;
     }
 
 }

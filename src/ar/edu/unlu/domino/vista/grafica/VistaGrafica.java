@@ -461,8 +461,12 @@ public class VistaGrafica implements IVista {
         return dorso;
     }
 
-    private JComponent crearComponenteFicha(final Ficha ficha, final boolean interactiva) {
+    private JComponent crearComponenteFicha(
 
+            final Ficha ficha,
+            final boolean interactiva,
+            final boolean vertical
+    ) {
         JPanel componenteFicha = new JPanel() {
 
             @Override
@@ -489,40 +493,84 @@ public class VistaGrafica implements IVista {
                 g2.setStroke(new BasicStroke(2.0f));
                 g2.drawRoundRect(1, 1, w - 2, h - 2, 10, 10);
 
-                int centroX = w / 2;
-                g2.setStroke(new BasicStroke(1.6f));
-                g2.drawLine(centroX, 7, centroX, h - 7);
-
                 int margenX = 6;
                 int margenY = 6;
-                int anchoMitad = centroX - margenX;
-                int altoMitad = h - (margenY * 2);
 
-                dibujarPuntosMitad(g2, ficha.getLadoIzquierdo(), margenX, margenY, anchoMitad, altoMitad);
-                dibujarPuntosMitad(g2, ficha.getLadoDerecho(), centroX + margenX, margenY, anchoMitad, altoMitad);
+                if (vertical) {
+
+                    int centroY = h / 2;
+                    g2.setStroke(new BasicStroke(1.6f));
+                    g2.drawLine(7, centroY, w - 7, centroY);
+
+                    int anchoMitad = w - (margenX * 2);
+                    int altoMitad = centroY - margenY;
+
+                    dibujarPuntosMitad(g2, ficha.getLadoIzquierdo(), margenX, margenY, anchoMitad, altoMitad);
+                    dibujarPuntosMitad(g2, ficha.getLadoDerecho(), margenX, centroY + margenY, anchoMitad, altoMitad);
+
+                } else {
+
+                    int centroX = w / 2;
+                    g2.setStroke(new BasicStroke(1.6f));
+                    g2.drawLine(centroX, 7, centroX, h - 7);
+
+                    int anchoMitad = centroX - margenX;
+                    int altoMitad = h - (margenY * 2);
+
+                    dibujarPuntosMitad(g2, ficha.getLadoIzquierdo(), margenX, margenY, anchoMitad, altoMitad);
+                    dibujarPuntosMitad(g2, ficha.getLadoDerecho(), centroX + margenX, margenY, anchoMitad, altoMitad);
+                }
 
                 g2.dispose();
             }
         };
 
         componenteFicha.setOpaque(false);
+        Dimension tamano;
 
         if (interactiva) {
 
-            componenteFicha.setPreferredSize(new Dimension(112, 56));
+            tamano = new Dimension(112, 56);
             componenteFicha.setCursor(new Cursor(Cursor.HAND_CURSOR));
             componenteFicha.addMouseListener(new MouseAdapter() {
+                private boolean presionadoEnFicha = false;
 
                 @Override
-                public void mouseClicked(MouseEvent e) {
+                public void mousePressed(MouseEvent e) {
+
                     if (SwingUtilities.isLeftMouseButton(e)) {
-                        alSeleccionarFicha(ficha);
+                        presionadoEnFicha = true;
                     }
                 }
+
+                @Override
+                public void mouseReleased(MouseEvent e) {
+
+                    if (presionadoEnFicha && SwingUtilities.isLeftMouseButton(e)) {
+                        presionadoEnFicha = false;
+
+                        if (componenteFicha.contains(e.getPoint())) {
+                            alSeleccionarFicha(ficha);
+                        }
+                    } else {
+                        presionadoEnFicha = false;
+                    }
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    presionadoEnFicha = false;
+                }
             });
+        } else if (vertical) {
+            tamano = new Dimension(58, 104);
         } else {
-            componenteFicha.setPreferredSize(new Dimension(104, 52));
+            tamano = new Dimension(104, 58);
         }
+
+        componenteFicha.setPreferredSize(tamano);
+        componenteFicha.setMinimumSize(tamano);
+        componenteFicha.setMaximumSize(tamano);
 
         return componenteFicha;
     }
@@ -608,11 +656,14 @@ public class VistaGrafica implements IVista {
 
         panelPozoFichas.removeAll();
 
+        int totalElementos = 0;
+
         if (cantidadFichasPozoActual <= 0) {
 
             JLabel vacio = crearEtiquetaInfo("Vacio");
             vacio.setForeground(COLOR_TEXTO_SUAVE);
             panelPozoFichas.add(vacio);
+            totalElementos = 1;
 
         } else {
 
@@ -626,6 +677,8 @@ public class VistaGrafica implements IVista {
                 panelPozoFichas.add(crearFichaDorso(COLOR_DORSO_POZO, COLOR_DORSO_DETALLE, 46, 26));
             }
 
+            totalElementos = visibles;
+
             int restantes = cantidadFichasPozoActual - visibles;
 
             if (restantes > 0) {
@@ -633,9 +686,21 @@ public class VistaGrafica implements IVista {
                 JLabel extra = crearEtiquetaInfo("+" + restantes);
                 extra.setForeground(COLOR_TEXTO_SUAVE);
                 panelPozoFichas.add(extra);
-
+                totalElementos++;
             }
         }
+
+        int columnas = 2;
+        int filas = (totalElementos + columnas - 1) / columnas;
+
+        if (filas < 1) {
+            filas = 1;
+        }
+
+        int altoFila = 26 + 8;
+        int altoCalculado = (filas * altoFila) + 16;
+        Dimension tamanoPozo = new Dimension(112, altoCalculado);
+        panelPozoFichas.setPreferredSize(tamanoPozo);
 
         panelPozoFichas.revalidate();
         panelPozoFichas.repaint();
@@ -737,15 +802,14 @@ public class VistaGrafica implements IVista {
     private void redibujarMesa() {
 
         panelMesaFichas.removeAll();
+        panelMesaFichas.setLayout(new FlowLayout(FlowLayout.LEFT, 14, 14));
+        panelMesaFichas.setPreferredSize(null);
 
         if (ultimaMesa == null || ultimaMesa.getFichasColocadas().isEmpty()) {
-
             etiquetaExtremos.setText("Extremos libres -> Izquierda: -  |  Derecha: -");
             JLabel vacia = crearEtiquetaInfo("Mesa vacia — elegi una ficha de tu mano para abrir la ronda.");
-
             vacia.setForeground(COLOR_TEXTO_SUAVE);
             panelMesaFichas.add(vacia);
-
         } else {
             String izqTexto = "-";
             String derTexto = "-";
@@ -759,8 +823,11 @@ public class VistaGrafica implements IVista {
 
             etiquetaExtremos.setText("Extremos libres -> Izquierda: " + izqTexto + "  |  Derecha: " + derTexto);
 
-            for (Ficha f : ultimaMesa.getFichasColocadas()) {
-                panelMesaFichas.add(crearComponenteFicha(f, false));
+            List<Ficha> fichas = ultimaMesa.getFichasColocadas();
+            for (int i = 0; i < fichas.size(); i++) {
+                Ficha f = fichas.get(i);
+                boolean esDoble = (f.getLadoIzquierdo() == f.getLadoDerecho());
+                panelMesaFichas.add(crearComponenteFicha(f, false, esDoble));
             }
         }
 
@@ -780,7 +847,7 @@ public class VistaGrafica implements IVista {
 
         } else {
             for (final Ficha f : ultimaMano) {
-                panelManoFichas.add(crearComponenteFicha(f, true));
+                panelManoFichas.add(crearComponenteFicha(f, true, false));
             }
         }
 
